@@ -70,3 +70,84 @@ action('sub',async()=>{
  }finally{$('sub').disabled=false;$('work').textContent=source.name}
 })
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>note('Sin caché local. Necesitas conexión para volver a abrir la app.'))
+;(()=>{
+let pages=[],sending=false,connected=false,uploaded=new WeakSet()
+const box=document.createElement('div')
+box.className='panel'
+box.innerHTML='<strong>Mi página de Facebook</strong><p>Conecta la cuenta que administra tu página. El acceso solo se conserva en esta pestaña.</p><label id="appIdLabel">ID público de la app de Meta<input id="metaApp" inputmode="numeric" autocomplete="off" placeholder="ID de la aplicación"></label><button id="connectMeta" class="go">Preparar conexión</button><div id="admin" hidden><label>Página<select id="page"></select></label><button id="checkPage">Ver últimas publicaciones</button><div id="posts"></div><p>Se enviará el último video exportado con el texto del editor.</p><label>Programación opcional<input type="datetime-local" id="when"></label><button id="sendReel" class="go">Revisar y enviar reel</button><button class="link" id="disconnect">Desconectar</button></div><p role="status" id="feedback"></p>'
+document.querySelectorAll('section')[3].append(box)
+const jump=document.createElement('button')
+jump.className='go';jump.textContent='Gestionar mi página';jump.onclick=()=>{tab(3);box.scrollIntoView({block:'start'})}
+$('cp').parentNode.after(jump)
+const msg=t=>$('feedback').textContent=t
+const current=()=>pages[$('page').selectedIndex]
+async function graph(path,token,params={},post=false){
+ const root='https://graph.facebook.com/v24.0/'
+ const p=new URLSearchParams(params)
+ const r=await fetch(root+path+(post?'':'?'+p),{method:post?'POST':'GET',headers:{Authorization:'Bearer '+token},redirect:'error',body:post?p:undefined})
+ const data=await r.json()
+ if(!r.ok||data.error)throw Error('Meta rechazó la solicitud. Comprueba los permisos de página y el formato del video.')
+ return data
+}
+function connect(){
+ FB.login(response=>{
+  const token=response.authResponse?.accessToken
+  if(!token)return msg('Inicio de sesión cancelado.')
+  graph('me/accounts',token,{fields:'id,name,access_token',limit:100}).then(data=>{
+   pages=data.data.filter(p=>p.access_token)
+   if(!pages.length)return msg('No hay páginas autorizadas.')
+   $('page').replaceChildren(...pages.map(p=>new Option(p.name,p.id)))
+   $('admin').hidden=false;$('connectMeta').hidden=true
+   msg('Página conectada. Revisa la selección antes de publicar.')
+  }).catch(e=>msg(e.message))
+ },{scope:'pages_show_list,pages_read_engagement,pages_manage_posts'})
+}
+action('connectMeta',()=>{
+ if(connected)return connect()
+ const id=$('metaApp').value.trim()
+ if(!/^\d{5,25}$/.test(id))return msg('Introduce el ID público de la aplicación registrada en Meta.')
+ $('connectMeta').disabled=true
+ const s=document.createElement('script');s.src='https://connect.facebook.net/es_ES/sdk.js'
+ s.onload=()=>{FB.init({appId:id,version:'v24.0',cookie:false,xfbml:false,autoLogAppEvents:false});connected=true;$('connectMeta').disabled=false;$('appIdLabel').hidden=true;$('connectMeta').textContent='Continuar con Facebook'}
+ s.onerror=()=>{msg('No se pudo cargar Facebook.');$('connectMeta').disabled=false}
+ document.head.append(s)
+})
+$('page').onchange=()=>{$('posts').replaceChildren();msg('')}
+action('disconnect',()=>{pages=[];$('page').replaceChildren();$('posts').replaceChildren();$('admin').hidden=true;$('connectMeta').hidden=false;msg('Sesión local desconectada. Puedes revocar el permiso desde Facebook.')})
+action('checkPage',async()=>{
+ const p=current()
+ const data=await graph(p.id+'/published_posts',p.access_token,{fields:'message,created_time,permalink_url,reactions.limit(0).summary(true),comments.limit(0).summary(true)',limit:5})
+ if(current()!==p)return
+ $('posts').replaceChildren()
+ for(const row of data.data){
+ const el=document.createElement('p')
+ el.textContent=(row.message||'Publicación').slice(0,90)+' · '+new Date(row.created_time).toLocaleDateString()+' · '+(row.reactions?.summary?.total_count??'—')+' reacciones · '+(row.comments?.summary?.total_count??'—')+' comentarios'
+ $('posts').append(el)
+ }
+ msg(data.data.length?'Últimas publicaciones':'No hay publicaciones visibles.')
+})
+action('sendReel',async()=>{
+ if(sending)return
+ const file=media,p=current(),description=$('topic').value.trim(),when=$('when').value
+ if(!file||file.type!=='video/mp4'||$('result').hidden)return msg('Exporta primero un video en MP4 desde el editor.')
+ if(uploaded.has(file))return msg('Ya se solicitó el envío. Comprueba Meta antes de volver a intentarlo.')
+ const due=when?Math.floor(new Date(when).getTime()/1000):0
+ if(when&&!(due>Date.now()/1000+600))return msg('Elige una hora al menos 10 minutos posterior.')
+ if(!confirm('¿Enviar '+file.name+' a '+p.name+' '+(when?new Date(when).toLocaleString():'ahora')+'?\n\n'+description))return
+ sending=true
+ for(const k of ['disconnect','page','sendReel'])$(k).disabled=true
+ try{
+  msg('Subiendo a Meta. Mantén abierta la app.')
+  const endpoint=p.id+'/video_reels'
+  const init=await graph(endpoint,p.access_token,{upload_phase:'start'},true)
+  const u=new URL(init.upload_url)
+  if(u.origin!=='https://rupload.facebook.com')throw Error('Destino de carga inválido.')
+  const res=await fetch(u,{method:'POST',redirect:'error',headers:{Authorization:'OAuth '+p.access_token,offset:'0',file_size:String(file.size),'Content-Type':'application/octet-stream'},body:file})
+  if(!res.ok||!(await res.json()).success)throw Error('Meta no aceptó la carga.')
+  uploaded.add(file)
+  const end=await graph(endpoint,p.access_token,{upload_phase:'finish',video_id:init.video_id,description,...(due?{video_state:'SCHEDULED',scheduled_publish_time:due}:{video_state:'PUBLISHED'})},true)
+  msg(end.success?'Meta recibió el reel. Comprueba su estado en Business Suite.':'Revisa el estado en Meta.')
+ }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
+ finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
+})
+})()
