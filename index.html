@@ -24,10 +24,10 @@ summary{cursor:pointer;padding:10px 0}
 <label>YouTube, TikTok o Facebook<input type="url" id="url" placeholder="Pega aquí el enlace público"></label>
 <button class="go" id="importLink">Importar video original</button>
 <p id="importMsg" role="status">Usa videos propios o autorizados. Se solicita una versión sin marca y con audio. Revisa la vista previa antes de publicar.</p>
-<details id="serverSettings"><summary>Conectar servidor de descargas</summary>
+<details id="serverSettings"><summary>Servidor de descargas · clave de acceso</summary>
 <label>Dirección de tu servidor HTTPS<input type="url" id="serverUrl" placeholder="https://tu-servicio.onrender.com"></label>
-<label>Clave de tu servidor<input id="serverKey" type="password" autocomplete="off"></label>
-<small>Solo se guarda la dirección. La clave se conserva en esta pestaña. El servidor recibe el enlace para recuperar el original.</small><p><a href="https://github.com/Jesusz7x/cliplisto-movil/tree/main/backend" target="_blank" rel="noreferrer">Guía para conectar el servidor</a></p></details>
+<label>CLIP_KEY de Render<input id="serverKey" type="password" autocomplete="off"></label>
+<small>En Render abre Environment y copia CLIP_KEY. Solo se guarda la dirección. La clave se conserva en esta pestaña. El servidor recibe el enlace para recuperar el original.</small><p><a href="https://github.com/Jesusz7x/cliplisto-movil/tree/main/backend" target="_blank" rel="noreferrer">Guía para conectar el servidor</a></p></details>
 <div class="row"><button id="copy" class="link">Copiar enlace</button><a href="https://ssstik.io/es" target="_blank" rel="noreferrer">SSSTik</a></div></div>
 </section>
 <section hidden><h1>Editor</h1><div id=empty><p>Elige un video para empezar a editar.</p><button class=pick id=otherPicker>Elegir video</button></div><div id=tools hidden>
@@ -384,4 +384,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=5"></script><script src="./studio.js?v=1"></script></body></html>
+})()</script><script src="./comments.js?v=5"></script><script src="./studio.js?v=2"></script></body></html>
