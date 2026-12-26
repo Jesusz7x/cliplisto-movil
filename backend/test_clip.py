@@ -20,11 +20,30 @@ def test_format():
 
 def test_stream():
     client=TestClient(app)
-    with patch.dict(os.environ,CLIP_KEY='a'*32),patch('app.subprocess.Popen') as proc:
+    with patch.dict(os.environ,CLIP_KEY='a'*32),patch('app.subprocess.Popen') as proc, patch('app.verify_firebase_token') as verify:
         params={'json':{'url':'https://youtu.be/AAAAAAAAAAA'}}
         assert client.post('/video',**params).status_code==401
         proc.assert_not_called()
         params['headers']={'Authorization':'Bearer '+'a'*32}
+        assert client.post('/video',**params).status_code==401
+        auth={'Authorization':'Bearer x.y.z'}
+        claims=dict(sub='first',aud='cliplisto-movil',iss='https://securetoken.google.com/cliplisto-movil',
+                    email_verified=True,firebase={'sign_in_provider':'google.com'})
+        verify.return_value=claims
+        assert client.post('/access',headers=auth).status_code==403
+        headers={**auth,'X-Clip-Key':'a'*32}
+        token=client.post('/access',headers=headers).json()['access']
+        params['headers']={**auth,'X-Clip-Access':token}
+        for change in [dict(firebase={'sign_in_provider':'password'}),dict(email_verified=False),dict(aud='other'),dict(iss='wrong')]:
+            verify.return_value=dict(claims,**change)
+            assert client.post('/access',headers=headers).status_code==401
+            assert client.post('/video',**params).status_code==401
+        verify.return_value=dict(claims,sub='other')
+        assert client.post('/video',**params).status_code==403
+        verify.return_value=claims
+        with patch.dict(os.environ,CLIP_KEY='b'*32):
+            assert client.post('/video',**params).status_code==403
+        proc.assert_not_called()
         for data in [b'MARK\n',b'5\n12345',b'5\n12345']:
             proc.return_value.stdin=io.BytesIO()
             proc.return_value.stdout=io.BytesIO(data)
