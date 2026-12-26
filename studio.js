@@ -196,7 +196,9 @@
     }catch(e){if(stamp===revision)status('coverMsg',ai?'No se pudo generar con IA. Comprueba el acceso al modelo y la cuota o elige Fotograma.':e.message)}
     finally{btn.disabled=false}
   };
-  try{$('serverUrl').value=localStorage.getItem('clipServer')||''}catch{}
+  const defaultServer='https://cliplisto-videos-9c2e.onrender.com';
+  $('serverUrl').value=defaultServer;
+  try{$('serverUrl').value=localStorage.getItem('clipServer')||defaultServer}catch{}
   $('serverUrl').oninput=()=>{$('serverKey').value=''};
   $('importLink').onclick=async()=>{
     const btn=$('importLink'),tell=m=>status('importMsg',m);
@@ -205,7 +207,7 @@
       const url=$('url').value.trim();
       if(!/^https:\/\/(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|youtube\.com|youtu\.be|tiktok\.com)\//i.test(url))throw Error('Pega un enlace público de YouTube, Facebook o TikTok.');
       if(!$('serverUrl').value||!$('serverKey').value){
-        $('serverSettings').open=true;throw Error('Conecta tu servidor o elige el archivo desde Fotos.');
+        $('serverSettings').open=true;throw Error('Comprueba la dirección y pega tu clave CLIP_KEY en el campo privado.');
       }
       const endpoint=new URL($('serverUrl').value);
       if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password)throw Error('Usa una dirección HTTPS segura.');
