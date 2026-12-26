@@ -6,12 +6,12 @@ La interfaz de GitHub Pages funciona por separado con archivos locales. Este ser
 
 1. En Render crea un Blueprint para este repositorio con el archivo render.yaml de la rama main. Verifica que el plan sea gratuito antes de continuar. Si el proveedor solicita un pago, puedes cancelar y seguir usando Fotos.
 2. Copia la URL HTTPS del servicio. En Environment consulta CLIP_KEY, generada al desplegar. Guárdala en tu gestor de contraseñas. No la publiques en GitHub ni la envíes por chat.
-3. En Crear → Conectar servidor de descargas pega la URL y la clave. La app recuerda la dirección. Debes volver a introducir la clave al recargar.
-4. Pega un enlace público y pulsa Importar video original. Revisa el archivo en el reproductor antes de compartirlo.
+3. Entra en ClipListo con Google. En Crear → Acceso al servidor pega CLIP_KEY y pulsa Guardar acceso. El destino está fijado en studio.js. Si despliegas otro servicio, actualiza defaultServer.
+4. El permiso local solo sirve con un token de Google válido de la misma cuenta de Firebase. Cerrar sesión limpia la pantalla y conserva el permiso. Usa Olvidar acceso para retirarlo de este navegador. Cambiar CLIP_KEY en Render invalida todos los permisos emitidos con la clave anterior.
 
-## Servidor propio
+## API
 
-Desde el directorio backend, con Python 3.12, instala las dependencias con pip install -r requirements.txt y añade Deno al PATH para YouTube. Configura CLIP_KEY como secreto aleatorio privado de 32 bytes o más. Inicia uvicorn app:app --host 127.0.0.1 --port 8000 detrás de un proxy HTTPS con límites de solicitudes y sin registro de cabeceras. Permite solo tráfico de salida hacia redes públicas. Se admite una descarga simultánea. GET /health indica si hay clave. POST /video recibe JSON con el campo url y Authorization Bearer. Para las pruebas sin red instala pytest y httpx y ejecuta python -m pytest en este directorio.
+POST /access requiere el token de Firebase en Authorization Bearer y la clave en X-Clip-Key. POST /video requiere el mismo tipo de token, el permiso en X-Clip-Access y un JSON con el campo url. No registres cabeceras en el proxy. Para las pruebas locales ejecuta pytest en backend con httpx y las dependencias instaladas.
 
 ## Límites
 

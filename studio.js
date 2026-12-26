@@ -197,25 +197,72 @@
     finally{btn.disabled=false}
   };
   const defaultServer='https://cliplisto-videos-9c2e.onrender.com';
-  $('serverUrl').value=defaultServer;
-  try{$('serverUrl').value=localStorage.getItem('clipServer')||defaultServer}catch{}
-  $('serverUrl').oninput=()=>{$('serverKey').value=''};
+  const grantName=user=>'cliplisto:access:v1:'+user.uid;
+  let grant='',saving=false;
+  function accessUI(message){
+    const user=window.clipAccount;
+    status('accessAccount',user?.email||'');
+    status('accessStatus',message||(grant?'Acceso guardado · '+user.email:'Vincula este navegador con tu clave de Render una sola vez.'));
+    $('keyLabel').hidden=$('saveAccess').hidden=!!grant;
+    $('forgetAccess').hidden=!grant;
+    $('saveAccess').disabled=saving||!user;
+    $('serverKey').disabled=saving;
+    $('serverSettings').open=!grant;
+  }
+  function loadAccess(){
+    $('serverKey').value='';grant='';
+    try{
+      localStorage.removeItem('clipServer');
+      if(window.clipAccount)grant=localStorage.getItem(grantName(window.clipAccount))||'';
+    }catch{}
+    accessUI();
+  }
+  window.addEventListener('clip-account',loadAccess);
+  loadAccess();
+  async function request(path,headers,body){
+    const user=window.clipAccount;
+    if(!user)throw Error('Inicia sesión con Google.');
+    const token=await user.getIdToken();
+    if(user!==window.clipAccount)throw Error('La cuenta cambió.');
+    const res=await fetch(defaultServer+path,{method:'POST',headers:{Authorization:'Bearer '+token,...headers},body,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+    if(user!==window.clipAccount)throw Error('La cuenta cambió.');
+    if(!res.ok){
+      if(res.status===403&&path==='/video')forget();
+      const message=(await res.json().catch(()=>({}))).detail;
+      throw Error(typeof message==='string'?message:'No se pudo completar la solicitud.');
+    }
+    return res;
+  }
+  $('saveAccess').onclick=async()=>{
+    const key=$('serverKey').value.trim(),user=window.clipAccount;
+    if(!key||!user)return accessUI('Introduce la clave CLIP_KEY de Render.');
+    saving=true;accessUI('Verificando tu cuenta y la clave…');
+    try{
+      const result=await (await request('/access',{'X-Clip-Key':key})).json();
+      if(user!==window.clipAccount||result.uid!==user.uid||!/^[a-f0-9]{64}$/.test(result.access))throw Error('No se pudo verificar el permiso.');
+      localStorage.setItem(grantName(user),result.access);
+      grant=result.access;
+      accessUI();
+    }catch(e){accessUI(e instanceof TypeError?'Comprueba la conexión con Render e intenta de nuevo.':e.name==='QuotaExceededError'?'Safari no permitió guardar el acceso.':e.message)}
+    finally{$('serverKey').value='';saving=false;$('saveAccess').disabled=!window.clipAccount;$('serverKey').disabled=false}
+  };
+  function forget(){
+    if(!window.clipAccount)return;
+    try{localStorage.removeItem(grantName(window.clipAccount))}
+    catch{return accessUI('Safari no permitió eliminar el permiso.')}
+    grant='';$('serverKey').value='';accessUI('Acceso eliminado de este navegador.');
+  }
+  $('forgetAccess').onclick=forget;
   $('importLink').onclick=async()=>{
     const btn=$('importLink'),tell=m=>status('importMsg',m);
     btn.disabled=true;
     try{
       const url=$('url').value.trim();
       if(!/^https:\/\/(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|youtube\.com|youtu\.be|tiktok\.com)\//i.test(url))throw Error('Pega un enlace público de YouTube, Facebook o TikTok.');
-      if(!$('serverUrl').value||!$('serverKey').value){
-        $('serverSettings').open=true;throw Error('Comprueba la dirección y pega tu clave CLIP_KEY en el campo privado.');
-      }
-      const endpoint=new URL($('serverUrl').value);
-      if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password)throw Error('Usa una dirección HTTPS segura.');
-      try{localStorage.setItem('clipServer',endpoint.origin)}catch{}
+      if(!grant){$('serverSettings').open=true;throw Error('Pulsa Guardar acceso antes de importar.')}
       const before=epoch;
       tell('Buscando el archivo con audio. Mantén la app abierta…');
-      const res=await fetch(endpoint.origin+'/video',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('serverKey').value.trim()},body:JSON.stringify({url}),credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
-      if(!res.ok)throw Error((await res.json().catch(()=>({}))).detail||'No se pudo descargar el video.');
+      const res=await request('/video',{'Content-Type':'application/json','X-Clip-Access':grant},JSON.stringify({url}));
       if(!res.headers.get('Content-Type')?.startsWith('video/mp4'))throw Error('Formato de video inesperado.');
       tell('Recibiendo el MP4 original…');
       const blob=await res.blob();
