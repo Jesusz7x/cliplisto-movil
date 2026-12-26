@@ -52,3 +52,31 @@ def test_stream():
                 assert result.status_code==422
             else:
                 assert result.content==b'12345'
+
+def test_tiktok_bitrate_and_fallback():
+    from extract import options, stream
+    from yt_dlp import YoutubeDL
+    from yt_dlp.extractor.tiktok import TikTokIE
+    from unittest.mock import Mock
+    url='https://example.org/'
+    with YoutubeDL({'quiet':True}) as y:
+        raw=TikTokIE(y)._extract_web_formats({'video':{
+            'downloadAddr':url+'marked',
+            'bitrateInfo':[{'PlayAddr':{'UrlKey':'v123_h264_720p_1234000',
+                                        'UrlList':[url+'a',url+'b']}}]}})
+    for i,f in enumerate(raw):
+        f['protocol']='https'
+        f['format_id']+='-'+str(i)
+    bad=dict(raw[0],format_note='watermarked')
+    variants,marked,unknown=options({'formats':raw+[bad,dict(bad,format_note='',format_id='mystery')]},True)
+    assert marked and unknown and len(variants)==2
+    assert all(f['url'] in [url+'a',url+'b'] for f in variants)
+    payload=b'0000ftyp'+bytes(50)
+    response=io.BytesIO(payload)
+    response.status=200
+    response.headers={'Content-Length':str(len(payload))}
+    client=Mock()
+    client.urlopen.side_effect=[OSError('expired'),response]
+    out=io.BytesIO()
+    stream(client,variants,out)
+    assert out.getvalue()==b'58\n'+payload
