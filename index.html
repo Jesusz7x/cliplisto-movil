@@ -14,13 +14,13 @@ button,a,.pick{touch-action:manipulation;-webkit-tap-highlight-color:transparent
 <video id=v playsinline controls preload=auto></video><canvas id=c hidden></canvas><p id=work></p><progress id=bar hidden></progress>
 <div class=row><label>Inicio (s)<input type=number step=.1 min=0 id=start value=0></label><label>Fin (s)<input type=number step=.1 id=end></label></div>
 <label>Formato<select id=fmt><option>Reel · 9:16</option><option>Original</option></select></label><label>Texto en pantalla<input id=title maxlength=65 placeholder="Título opcional"></label><label>Volumen<input type=range min=0 max=1.5 step=.05 value=1 id=vol></label>
-<div class=row><button id=poster>Crear portada</button><button id=sub>Subtítulos IA</button></div><p>Gemini recibe el audio del fragmento seleccionado. Requiere una clave en Ajustes.</p>
+<div class=row><button id=poster>Crear portada</button><button id=sub>Subtítulos IA</button></div><p>Gemini recibe el audio del fragmento seleccionado. Inicia sesión con Google en Ajustes.</p>
 <div id=cues hidden><label>Subtítulos · segundos desde el inicio del video<textarea id=lines rows=5></textarea></label></div>
 <button class=go id=render>Exportar video</button><p>Mantén la app abierta durante la exportación en tiempo real.</p>
 <div id=result hidden class=panel><video id=out playsinline controls></video><img id=jpg style="width:100%" alt="Portada"><button class=go id=share>Guardar o compartir</button></div>
 <h2>Texto para Facebook</h2><textarea id=topic placeholder="Tema o descripción" rows=3></textarea><div class=row><button id=write>Crear con IA</button><button id=cp>Copiar texto</button></div><p>Al crear con IA se envían el tema y los subtítulos a Gemini.</p><a href="https://business.facebook.com/latest/home" target=_blank rel=noreferrer>Abrir Meta Business Suite</a></div></section>
 <section hidden><h1>Historial</h1><p>Solo se guardan los nombres y fechas de exportación en este dispositivo. Guarda los videos en Fotos o Archivos.</p><div id=recent></div><button id=clear class=link>Borrar historial</button></section>
-<section hidden><h1>Ajustes</h1><div class=split><small>ClipListo móvil · 3.1</small><button id=refreshApp class=link>Recargar app</button></div><div class=panel><strong>Gemini</strong><p>La clave se usa directamente con Google y se olvida al cerrar esta sesión. La API puede tener coste.</p><input type=password id=key autocomplete=off placeholder="Clave de API de Gemini"><button id=verify class=go>Comprobar clave</button><a class=link target=_blank rel=noreferrer href="https://aistudio.google.com/apikey">Obtener clave en Google AI Studio</a></div><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. Solo se envían a Google los datos que selecciones para las funciones de IA. La cuenta y el historial de Windows son independientes.</p></section>
+<section hidden><h1>Ajustes</h1><div class=split><small>ClipListo móvil · 3.2</small><button id=refreshApp class=link>Recargar app</button></div><div class=panel><strong>Google y Gemini</strong><p id=identity>Conectando con Google…</p><button id=verify class=go disabled>Continuar con Google</button><button class=link hidden id=testAI>Probar Gemini</button><small id=aiStatus role=status></small><p>La cuota gratuita es compartida. Google puede usar los datos enviados para mejorar sus productos. Evita contenido privado.</p></div><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. Solo se envían a Google los datos que selecciones para las funciones de IA. La cuenta y el historial de Windows son independientes.</p></section>
 </main><nav><button class=on data-i=plus>Crear</button><button data-i=cut>Editor</button><button data-i=time>Historial</button><button data-i=sliders>Ajustes</button></nav><div hidden id=toast role=status></div><button id=stop hidden>Cancelar</button><script>const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d'),buttons=[...document.querySelectorAll('nav button')];
 const paths={sliders:'M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8ZM13 15H17V19H13Z',plus:'M12 6V18M6 12H18M12 2A10 10 0 1 0 12.01 2',cut:'M3 5H21V19H3ZM8 5V19M16 5V19M3 10H8M16 10H21M3 15H8M16 15H21',time:'M12 2A10 10 0 1 0 12.01 2M12 6V12L16 14'};
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+paths[b.dataset.i]+'"/></svg>'))
@@ -63,14 +63,40 @@ action('render',async()=>{
  rec.start();await v.play();frame();await done;if(!cancel)result(new Blob(chunks,{type:fmt}))
  }finally{cancelAnimationFrame(raf);v.onended=null;v.pause();if(rec?.state==='recording')rec.stop();stream.getVideoTracks().forEach(t=>t.stop());lock(false);$('work').textContent=source.name}
 })
-async function gem(prompt,data){
- let key=$('key').value.trim();if(!key){tab(3);throw Error('Introduce tu clave de Gemini.')}
- let parts=[{text:prompt}];if(data)parts.push({inlineData:{mimeType:'audio/wav',data}})
- let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}],generationConfig:data?{responseMimeType:'application/json'}:{}})})
- if(!r.ok)throw Error('Gemini '+r.status+' · Comprueba la clave, modelo y cuota.')
- let s=(await r.json()).candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join('');if(!s)throw Error('Gemini no devolvió texto.');return s
+let googleSession=null
+async function setupGoogle(){
+ const base='https://www.gstatic.com/firebasejs/13.5.1/firebase-'
+ const [core,auth,ai,guard]=await Promise.all(['app','auth','ai','app-check'].map(x=>import(base+x+'.js')))
+ const config={firebaseConfig:{apiKey:'AIzaSyC40BSXQqtSOOH8BFfPiFDUpYm-xu4FIQ4',projectId:'cliplisto-movil',authDomain:'cliplisto-movil.firebaseapp.com',appId:'1:337064513148:web:b57f294f994bd1f76283f9',messagingSenderId:'337064513148'},model:'gemini-3.5-flash-lite',siteKey:'6Le1IVEuAAAAAFMV-rgsy9rDgsscZOXm5Fh_GyQV'}
+ const app=core.initializeApp(config.firebaseConfig)
+ guard.initializeAppCheck(app,{provider:new guard.ReCaptchaEnterpriseProvider(config.siteKey),isTokenAutoRefreshEnabled:true})
+ const session=auth.getAuth(app)
+ const instance=ai.getAI(app,{backend:new ai.GoogleAIBackend()})
+ const provider=new auth.GoogleAuthProvider()
+ provider.setCustomParameters({prompt:'select_account'})
+ auth.onAuthStateChanged(session,user=>{
+   googleSession=user?instance:null
+   $('identity').textContent=user?'Sesión iniciada · '+(user.displayName||user.email):'Conecta tu cuenta para usar Gemini.'
+   $('verify').textContent=user?'Cerrar sesión':'Continuar con Google'
+   $('verify').disabled=false;$('testAI').hidden=!user
+ })
+ action('verify',async()=>{if(session.currentUser)return auth.signOut(session)
+ try{await auth.signInWithPopup(session,provider);note('Sesión iniciada')}catch(e){if(e.code!=='auth/popup-closed-by-user')note('Google no pudo iniciar sesión. Comprueba las ventanas emergentes de Safari.')}})
+ window.clipModel=audio=>ai.getGenerativeModel(instance,{model:config.model,generationConfig:audio?{responseMimeType:'application/json'}:{}})
 }
-action('verify',async()=>{await gem('Responde OK');note('Gemini conectado')})
+setupGoogle().catch(()=>{$('identity').textContent='Google no está disponible. Comprueba tu conexión y vuelve a abrir la app.'})
+async function gem(prompt,data){
+ if(!googleSession){tab(3);throw Error('Inicia sesión con Google para usar Gemini.')}
+ const parts=[{text:prompt}]
+ if(data)parts.push({inlineData:{mimeType:'audio/wav',data}})
+ try{
+ const result=await window.clipModel(!!data).generateContent(parts)
+ const answer=result.response.text()
+ if(answer)return answer
+ }catch(e){if(e.code)throw Error('Gemini · '+e.code)}
+ throw Error('Gemini no pudo responder. Comprueba la conexión y la cuota del proyecto.')
+}
+action('testAI',async()=>{ $('aiStatus').textContent='Comprobando Gemini…';try{await gem('Responde solamente OK.');$('aiStatus').textContent='Gemini respondió correctamente.'}catch(e){$('aiStatus').textContent=e.message}})
 action('write',async()=>{$('topic').value=await gem('Escribe un título, descripción y hashtags para Facebook en español. Tema y transcripción: '+$('topic').value+' '+$('lines').value)})
 function wav(samples){
  let buf=new ArrayBuffer(44+2*samples.length),d=new DataView(buf)
@@ -81,7 +107,7 @@ function wav(samples){
  let u=new Uint8Array(buf),s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)
 }
 action('sub',async()=>{
- if(!$('key').value.trim()){tab(3);return note('Introduce tu clave de Gemini.')}
+ if(!googleSession){tab(3);return note('Inicia sesión con Google.')}
  let [a,b]=range(),f=source;if(f.size>120e6||v.duration>300||b-a>120)throw Error('Para transcribir, usa un archivo de hasta 120 MB y 5 min y selecciona hasta 2 min.')
  $('sub').disabled=true;$('work').textContent='Transcribiendo con Gemini…'
  try{let ac=new OfflineAudioContext(1,Math.ceil((b-a)*16000),16000),n=ac.createBufferSource()
