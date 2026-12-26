@@ -135,3 +135,12 @@ def video(body: Input, authorization: str=Header(default=''), x_clip_access: str
     except BaseException:
         finish()
         raise
+
+from provider import Task, run
+
+@app.post('/ai')
+def ai(task: Task, authorization: str=Header(default=''), x_clip_access: str=Header(default='')):
+    uid=identity(authorization)
+    if not secrets.compare_digest(x_clip_access.encode(),permission(uid).encode()):
+        raise HTTPException(403,'Guarda el acceso al servidor en Crear.')
+    return JSONResponse(run(task),headers={'Cache-Control':'no-store'})

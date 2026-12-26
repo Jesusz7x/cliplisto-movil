@@ -16,3 +16,7 @@ POST /access requiere el token de Firebase en Authorization Bearer y la clave en
 ## Límites
 
 El servicio transmite el MP4 progresivo disponible con audio y tamaño conocido. No mezcla pistas, elimina logos, corta ni recodifica. Para TikTok acepta solo formatos de reproducción reconocidos. Rechaza variantes marcadas y no promete detectar marcas integradas en la imagen. Algunas plataformas restringen los centros de datos o entregan solo pistas separadas. El servidor, la conexión y Safari pueden imponer límites aunque ClipListo no fije un máximo de MB. La transferencia consume ancho de banda. Si un enlace falla, elige el archivo local. El análisis y las imágenes generadas requieren acceso a los modelos de Firebase del proyecto.
+
+## OpenAI opcional
+
+Configura OPENAI_API_KEY como secreto de Render, nunca en GitHub Pages. Ajustes permite verificar su presencia sin llamar a OpenAI. /ai exige el mismo permiso de servidor que /video. El uso de todos los navegadores autorizados se factura al proyecto de esa clave. Usa una clave de proyecto dedicada y supervisa el consumo. Los modelos de texto e imagen se pueden ajustar mediante OPENAI_TEXT_MODEL y OPENAI_IMAGE_MODEL. El contexto importado solo se adjunta cuando se activa. Los fotogramas locales sin IA no consumen API.
