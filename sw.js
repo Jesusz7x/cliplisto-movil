@@ -1,4 +1,4 @@
-const CACHE='cliplisto-v33', home=new URL('./',self.registration.scope).href
+const CACHE='cliplisto-v35', home=new URL('./',self.registration.scope).href
 self.oninstall=e=>e.waitUntil((async()=>{const res=await fetch(home,{cache:'reload'});if(!res.ok)throw Error('offline');await (await caches.open(CACHE)).put(home,res);await self.skipWaiting()})())
 self.onactivate=e=>e.waitUntil((async()=>{await caches.delete('cliplisto-v1');await self.clients.claim()})())
 self.onfetch=e=>{const url=new URL(e.request.url);if(e.request.mode!=='navigate'||![home,home+'index.html'].includes(url.origin+url.pathname))return

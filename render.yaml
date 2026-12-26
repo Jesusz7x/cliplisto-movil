@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: cliplisto-videos
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: CLIP_KEY
+        generateValue: true

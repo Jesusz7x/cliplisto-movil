@@ -1,0 +1,4 @@
+fastapi==0.141.1
+uvicorn>=0.34,<1
+yt-dlp[default]==2026.12.12
+yt-dlp-ejs
