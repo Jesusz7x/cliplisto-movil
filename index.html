@@ -62,6 +62,8 @@ button,a,.pick{touch-action:manipulation;-webkit-tap-highlight-color:transparent
   <div class="cm-status" id="cmStatus" role="status" aria-live="polite"></div>
   <div class="panel cm-tools">
     <div class="split"><strong>Respuestas IA</strong><small id="cmCount">0 comentarios</small></div>
+    <label class="cm-choice"><input type="checkbox" id="cmNext"><span>Anunciar que pronto subiremos las siguientes partes</span></label>
+    <small>Solo para quienes pidan la continuación. Ejemplo: «¡Pronto estaremos subiendo las siguientes partes! 👀»</small>
     <label>Tono<select id="cmTone"><option>Natural y cercano</option><option>Divertido y respetuoso</option><option>Informativo</option><option>Breve y agradecido</option></select></label>
     <div class="row"><button type="button" id="cmSelect">Seleccionar hasta 20</button><button type="button" id="cmClear">Deseleccionar</button></div>
     <button type="button" id="cmGenerate" class="go">Generar respuestas con IA</button>
@@ -328,4 +330,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=3"></script></body></html>
+})()</script><script src="./comments.js?v=4"></script></body></html>
