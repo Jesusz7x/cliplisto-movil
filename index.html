@@ -50,13 +50,22 @@ button,a,.pick{touch-action:manipulation;-webkit-tap-highlight-color:transparent
     <button type="button" class="go" id="cmImport">Importar comentarios</button>
     <p>Genera borradores y cópialos en Facebook tú mismo. Este modo nunca publica.</p>
   </div>
+  <div class="panel cm-tools" id="cmVideo">
+    <div class="split"><strong>Contexto del video</strong><small id="cvState"></small></div>
+    <small>Elige el video de esta publicación. Gemini recibe el video o, para archivos grandes, capturas y audio disponible en tramos de 2 minutos. Cada tramo consume cuota. Mantén la app abierta. Solo el resumen se guarda en este navegador por publicación de Facebook.</small>
+    <button type="button" id="cvMeta">Analizar Reel de Facebook</button>
+    <label>Desde Fotos o Archivos<input id="cvFile" type="file" accept="video/*,.mov,.mp4,.m4v" style="display:block;width:100%;font-size:16px"></label>
+    <div class="row"><button type="button" id="cvAnalyze">Analizar archivo</button><button type="button" id="cvEditor">Analizar original del editor</button></div>
+    <small id="cvInfo" aria-live="polite"></small>
+    <details id="cvDetails" hidden><summary>Ver resumen que usará Gemini</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere" id="cvSummary"></p><button type="button" id="cvDelete">Olvidar resumen</button></details>
+  </div>
   <div class="cm-status" id="cmStatus" role="status" aria-live="polite"></div>
   <div class="panel cm-tools">
     <div class="split"><strong>Respuestas IA</strong><small id="cmCount">0 comentarios</small></div>
     <label>Tono<select id="cmTone"><option>Natural y cercano</option><option>Divertido y respetuoso</option><option>Informativo</option><option>Breve y agradecido</option></select></label>
     <div class="row"><button type="button" id="cmSelect">Seleccionar hasta 20</button><button type="button" id="cmClear">Deseleccionar</button></div>
     <button type="button" id="cmGenerate" class="go">Generar respuestas con IA</button>
-    <small>Gemini recibe los textos seleccionados, sin nombres ni tokens. Revisa las respuestas antes de enviarlas.</small>
+    <small>Gemini recibe los comentarios seleccionados y el resumen activo, sin añadir autores ni tokens. Revisa las respuestas antes de enviarlas.</small>
   </div>
   <div class="cm-empty" id="cmEmpty">Los comentarios aparecerán aquí.</div>
   <div id="cmList"></div>
@@ -157,11 +166,11 @@ async function mediaReader(){
  const url=URL.createObjectURL(await r.blob())
  try{readerModule=await import(url);return readerModule}finally{URL.revokeObjectURL(url)}
 }
-async function blockReader(file){
+async function blockReader(file,shouldStop=()=>cancelSpeech){
  let input
  try{
  const lib=await mediaReader()
- input=new lib.Input({source:new lib.BlobSource(file),formats:lib.ALL_FORMATS})
+ input=new lib.Input({source:file instanceof URL?new lib.UrlSource(file.href):new lib.BlobSource(file),formats:lib.ALL_FORMATS})
  const track=await input.getPrimaryAudioTrack()
  if(!track)throw Error('No se encontró audio.')
  if(!await track.canDecode())throw Error('Códec incompatible.')
@@ -169,7 +178,7 @@ async function blockReader(file){
  return {close:()=>input.dispose(),async read(start,end){
  const result=new Float32Array(Math.ceil((end-start)*16000))
  for await(const {buffer,timestamp,duration} of sink.buffers(start,end)){
- if(cancelSpeech)break
+ if(shouldStop())break
  const first=Math.max(0,Math.round((timestamp-start)*16000)),last=Math.min(result.length,Math.round((timestamp+duration-start)*16000))
  for(let ch=0;ch<buffer.numberOfChannels;ch++){
  const arr=buffer.getChannelData(ch)
@@ -319,4 +328,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=1"></script></body></html>
+})()</script><script src="./comments.js?v=3"></script></body></html>
