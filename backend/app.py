@@ -112,8 +112,10 @@ def video(body: Input, authorization: str=Header(default=''), x_clip_access: str
         proc.stdin.close()
         header=proc.stdout.readline(64)
         timer.cancel()
+        if header==b'UNKNOWN\n':
+            raise HTTPException(422,'TikTok devolvió un formato que no se pudo verificar. Prueba con el archivo original desde Fotos.')
         if header==b'MARK\n':
-            raise HTTPException(422,'Solo se detectaron variantes con marca o sin verificar. Descarga cancelada.')
+            raise HTTPException(422,'Las versiones disponibles están identificadas como descargas con posible marca. Usa el original desde Fotos.')
         if not header.strip().isdigit() or int(header)<1:
             raise HTTPException(422,'No se encontró un MP4 público con audio compatible. Usa el original desde Fotos.')
         size=int(header)
