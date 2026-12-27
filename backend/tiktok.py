@@ -54,7 +54,7 @@ def send_video(token, content):
         pass
     raise HTTPException(502,'Sin confirmación de TikTok. Revisa la bandeja antes de repetir.')
 
-def install(app, identity, permission):
+def install(app, identity):
     @app.get('/tiktok/callback')
     def callback(state: str='', code: str=''):
         with lock:
@@ -75,10 +75,8 @@ def install(app, identity, permission):
 
     @app.post('/tiktok/{action}')
     async def tiktok(action: str, request: Request, authorization: str=Header(default=''),
-                     x_clip_access: str=Header(default=''), account: str=''):
+                     account: str=''):
         uid = await run_in_threadpool(identity,authorization)
-        if not secrets.compare_digest(x_clip_access.encode(),permission(uid).encode()):
-            raise HTTPException(403,'Guarda de nuevo el acceso de ClipListo.')
         if action == 'login':
             key = os.getenv('TIKTOK_CLIENT_KEY')
             if not key or not os.getenv('TIKTOK_CLIENT_SECRET'):

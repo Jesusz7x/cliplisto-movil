@@ -200,12 +200,12 @@
   function accessUI(message){
     const user=window.clipAccount;
     status('accessAccount',user?.email||'');
-    status('accessStatus',message||(grant?'Acceso guardado · '+user.email:'Vincula este navegador con tu clave de Render una sola vez.'));
+    status('accessStatus',message||(grant?'Acceso guardado · '+user.email:'Para las redes sociales basta con autorizar tus cuentas.'));
     $('keyLabel').hidden=$('saveAccess').hidden=!!grant;
     $('forgetAccess').hidden=!grant;
     $('saveAccess').disabled=saving||!user;
     $('serverKey').disabled=saving;
-    $('serverSettings').open=!grant;
+    $('serverSettings').open=false;
   }
   function loadAccess(){
     $('serverKey').value='';grant='';
@@ -232,8 +232,7 @@
     return res;
   }
   window.tiktokRequest=async(action,file)=>{
-    if(!grant)throw Error('Guarda el acceso al servidor en Estudio.')
-    return (await request('/tiktok/'+action,{'Content-Type':file?'video/mp4':'application/json','X-Clip-Access':grant},file||'{}')).json()
+    return (await request('/tiktok/'+action,{'Content-Type':file?'video/mp4':'application/json'},file||'{}')).json()
   }
   window.openTask=async task=>{
     if(!grant)throw Error('Guarda primero el acceso al servidor en Crear.');

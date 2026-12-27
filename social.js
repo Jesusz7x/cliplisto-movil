@@ -124,7 +124,7 @@
  ['youtube','YouTube','Canal, contenido y rendimiento','#ff8889','#4b232e',`
  <div class="panel">
  <a id="studioLink" href="https://studio.youtube.com/" target="_blank" rel="noreferrer">YouTube Studio ↗</a>
- <button id="channel">Conectar mi canal</button><p id="stats"></p>
+ <button id="channel">Conectar con Google</button><p id="stats"></p>
  <button id="analytics" hidden>Consultar últimos 28 días</button>
  <p role="status" id="report"></p></div>
  <details class="panel" open><summary>Contenido reciente</summary><p id="videos">Conecta tu canal para ver tus videos.</p>
@@ -341,7 +341,7 @@
      snapshots.set('youtube',{active:true,count:st.hiddenSubscriberCount?null:st.subscriberCount,label:$('stats').textContent,rows:[]})
      draw()
      await recent()
-     connect.textContent='Renovar conexión'
+     connect.textContent='Renovar con Google'
      upload.disabled=false;say('Canal conectado.')
 
  }
@@ -351,15 +351,16 @@
    try{await loadYT(token)}catch{token=null;snapshots.set('youtube',{label:'Renueva el acceso de Google'});draw();say('Renueva tu conexión.')}
    finally{connect.disabled=false;upload.disabled=!token}
  }
- connect.onclick=async()=>{
+ connect.onclick=()=>window.clipStartYouTube()
+ window.clipStartYouTube=async(supplied)=>{
    snapshots.delete('youtube');draw()
    connect.disabled=upload.disabled=true
    token=null;channelId=null;$('stats').textContent=$('videos').textContent=$('report').textContent='';$('analytics').hidden=$('reloadVideos').hidden=true;$('studioLink').href='https://studio.youtube.com/'
    try{
-     const key=await window.authorizeChannel()
+     const key=supplied||await window.authorizeChannel()
      if(!key)throw Error()
      await loadYT(key)
-   }catch{say('No se pudo conectar. Revisa las ventanas emergentes, el consentimiento de Google y YouTube Data API v3.')}
+   }catch{say('No se pudo conectar. Revisa los permisos de Google y las ventanas emergentes de Safari.')}
    finally{connect.disabled=false}
  }
  upload.onclick=async()=>{

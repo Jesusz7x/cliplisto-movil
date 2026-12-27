@@ -146,4 +146,10 @@ def ai(task: Task, authorization: str=Header(default=''), x_clip_access: str=Hea
     return JSONResponse(run(task),headers={'Cache-Control':'no-store'})
 
 from tiktok import install
-install(app, identity, permission)
+install(app, identity)
+
+@app.post('/social-config')
+def social_config(authorization: str=Header(default='')):
+    identity(authorization)
+    meta = os.getenv('META_APP_ID','').strip()
+    return JSONResponse({'meta':meta if meta.isdigit() else ''},headers={'Cache-Control':'no-store'})
