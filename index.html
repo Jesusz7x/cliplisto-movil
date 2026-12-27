@@ -174,7 +174,7 @@ recent();action('clear',()=>{if(confirm('¿Borrar el historial de este dispositi
 action('copy',async()=>{await navigator.clipboard.writeText($('url').value.trim());note('Enlace copiado.')})
 action('cp',async()=>{await navigator.clipboard.writeText($('topic').value);note('Texto copiado')})
 $('file').onchange=e=>openOriginal(e.target.files[0])
-function openOriginal(f){if(!f)return;if(historyList.some(h=>h.name===f.name)&&!confirm('Ya exportaste un archivo con este nombre. ¿Continuar?'))return;resetSpeech();source=f;window.resetStudio?.();media=null;$('out').pause();v.pause();if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);v.load();$('file').value='';$('result').hidden=$('cues').hidden=$('tools').hidden=true;$('empty').hidden=false;for(let i of ['title','lines','topic'])$(i).value='';$('work').textContent='';tab(1)}
+function openOriginal(f){if(!f)return;if(historyList.some(h=>h.name===f.name)&&!confirm('Ya exportaste un archivo con este nombre. ¿Continuar?'))return;resetSpeech();source=f;window.dispatchEvent(new Event("clip-source"));window.resetStudio?.();media=null;$('out').pause();v.pause();if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);v.load();$('file').value='';$('result').hidden=$('cues').hidden=$('tools').hidden=true;$('empty').hidden=false;for(let i of ['title','lines','topic'])$(i).value='';$('work').textContent='';tab(1)}
 v.onloadedmetadata=()=>{if(!isFinite(v.duration)||!v.videoWidth)return;$('tools').hidden=true;$('empty').hidden=true;$('tools').hidden=false;$('start').value=0;$('end').value=+v.duration.toFixed(3);$('work').textContent=source.name+' · '+v.duration.toFixed(1)+' s';window.loadScenes?.()}
 v.onloadeddata=()=>{if($('tools').hidden)v.onloadedmetadata()}
 v.onerror=()=>note('Safari no pudo leer este archivo. Prueba con MP4 H.264.')
@@ -211,6 +211,12 @@ async function setupGoogle(){
  const app=core.initializeApp(config.firebaseConfig)
  guard.initializeAppCheck(app,{provider:new guard.ReCaptchaEnterpriseProvider(config.siteKey),isTokenAutoRefreshEnabled:true})
  const session=auth.getAuth(app)
+ window.authorizeChannel=async()=>{
+   const p=new auth.GoogleAuthProvider()
+   for(const scope of ['youtube.upload','youtube.readonly'])p.addScope('https://www.googleapis.com/auth/'+scope)
+   const result=await auth.reauthenticateWithPopup(session.currentUser,p)
+   return auth.GoogleAuthProvider.credentialFromResult(result)?.accessToken
+ }
  await auth.setPersistence(session,auth.browserLocalPersistence).catch(()=>{});
  const instance=ai.getAI(app,{backend:new ai.GoogleAIBackend()})
  const provider=new auth.GoogleAuthProvider()
@@ -427,4 +433,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=6"></script><script src="./providers.js?v=1"></script><script src="./studio.js?v=4"></script></body></html>
+})()</script><script src="./comments.js?v=6"></script><script src="./providers.js?v=1"></script><script src="./studio.js?v=4"></script><script src="./social.js?v=1"></script></body></html>
