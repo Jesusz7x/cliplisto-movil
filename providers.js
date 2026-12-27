@@ -12,7 +12,7 @@
     el('styleNotes').value=style;
     el('oaHelp').hidden=!isOpenAI();
     el('providerHint').textContent=isOpenAI()?'La API de OpenAI tiene costo aparte. Los datos seleccionados pasan por tu servidor de Render.':'Se usa Gemini con la cuota del proyecto de Google.';
-    el('providerTag').textContent=(isOpenAI()?'OpenAI':'Gemini')+' · Cambiar IA';
+    el('providerTag').textContent=(isOpenAI()?'OpenAI':'Gemini')+' ↗';
     el('testAI').textContent=isOpenAI()?'Probar OpenAI · consume API':'Probar Gemini';
     el('aiStatus').textContent=el('oaState').textContent='';
   }

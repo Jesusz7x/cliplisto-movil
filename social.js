@@ -17,35 +17,73 @@
  document.head.append(style)
  const home=document.querySelector('section'),launcher=document.createElement('div')
  const snapshots=new Map(), cards=new Map()
+ launcher.id='overview'
  launcher.innerHTML=`
- <div class="row"><h1>Estudio</h1><button id="syncAll" class="link">Actualizar ↻</button></div>
- <div style="background:linear-gradient(130deg,#213b42,#1c2035);padding:18px;border-radius:20px">
- <small id="connections">0 de 3 cuentas conectadas</small>
- <strong style="display:block;font-size:34px;margin:6px 0" id="audience">—</strong>
- <small>Seguidores y suscriptores · suma sin deduplicar</small>
- <p id="syncNote" role="status">Conecta cada cuenta desde su tarjeta.</p>
- <button class="go" id="commonVideo">Preparar video para las tres redes</button>
+ <div class="topline"><h1>Estudio</h1><button id="syncAll" class="link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Actualizar</button></div>
+ <div class="insight"><svg class="ribbon" viewBox="0 0 260 132" fill="none" aria-hidden="true"><path d="M0 104C98 135 120 -65 270 30" stroke="hsl(167 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 106C98 131 120 -59 270 33" stroke="hsl(170 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 108C98 127 120 -53 270 36" stroke="hsl(173 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 110C98 123 120 -47 270 39" stroke="hsl(176 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 112C98 119 120 -41 270 42" stroke="hsl(179 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 114C98 115 120 -35 270 45" stroke="hsl(182 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 116C98 111 120 -29 270 48" stroke="hsl(185 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 118C98 107 120 -23 270 51" stroke="hsl(188 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 120C98 103 120 -17 270 54" stroke="hsl(191 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 122C98 99 120 -11 270 57" stroke="hsl(194 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 124C98 95 120 -5 270 60" stroke="hsl(197 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 126C98 91 120 1 270 63" stroke="hsl(200 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 128C98 87 120 7 270 66" stroke="hsl(203 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 130C98 83 120 13 270 69" stroke="hsl(206 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 132C98 79 120 19 270 72" stroke="hsl(209 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 134C98 75 120 25 270 75" stroke="hsl(212 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 136C98 71 120 31 270 78" stroke="hsl(215 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 138C98 67 120 37 270 81" stroke="hsl(218 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 140C98 63 120 43 270 84" stroke="hsl(221 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 142C98 59 120 49 270 87" stroke="hsl(224 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 144C98 55 120 55 270 90" stroke="hsl(227 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 146C98 51 120 61 270 93" stroke="hsl(230 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 148C98 47 120 67 270 96" stroke="hsl(233 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 150C98 43 120 73 270 99" stroke="hsl(236 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 152C98 39 120 79 270 102" stroke="hsl(239 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 154C98 35 120 85 270 105" stroke="hsl(242 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 156C98 31 120 91 270 108" stroke="hsl(245 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 158C98 27 120 97 270 111" stroke="hsl(248 92% 74%)" stroke-opacity=".48" stroke-width=".85"/><path d="M0 160C98 23 120 103 270 114" stroke="hsl(251 92% 74%)" stroke-opacity=".48" stroke-width=".85"/></svg><small>Audiencia total</small><strong id="audience">—</strong>
+ <span id="connections">0 de 3 conectadas</span>
+ <small>Seguidores y suscriptores · sin deduplicar</small></div>
+ <div class="actionsGrid">
+ <button class="go" id="commonVideo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg> Crear publicación</button>
+ <button id="editQuick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L21 6l-4-4L4 15Z M14 5l4 4"/></svg> Editar video</button>
+ </div>
  <input type="file" id="commonFile" hidden accept="video/mp4">
- <small id="commonStatus">Revisa cada destino antes de enviar.</small></div>
- <div id="accountCards"></div>
- <details class="panel" open><summary>Últimas publicaciones</summary>
- <select id="feedFilter" aria-label="Filtrar publicaciones"><option value="">Todas las redes</option><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option></select>
- <div id="socialFeed"></div></details>`
+ <small role="status" id="commonStatus"></small>
+ <h2>Mis redes</h2><div id="accountCards"></div>
+ <small id="syncNote" role="status"></small>
+ <h2>Herramientas</h2>
+ <div class="utilities">
+ <button id="quickLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6M8 10l-3 3a4 4 0 0 0 6 6l3-3M16 14l3-3a4 4 0 0 0-6-6l-3 3"/></svg>Importar</button>
+ <button id="quickArt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1"/></svg>Portadas</button>
+ <button id="quickAI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3Q10 11 2 12Q10 13 10 21Q11 13 19 12Q11 11 10 3ZM19 2v6M16 5h6"/></svg>Textos IA</button>
+ <button id="quickSub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 12h3m3 0h6M6 15h7m3 0h2"/></svg>Subtítulos</button>
+ </div>
+ <div class="panel feedBox"><h2>Publicaciones</h2>
+ <select id="feedFilter" aria-label="Filtrar publicaciones"><option value="">Todas las redes</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option></select>
+ <div id="socialFeed"></div></div>`
+ home.prepend(launcher)
+ const number=n=>Number(n).toLocaleString('es-SV')
+ const logos={"youtube":"<rect x=\"1\" y=\"4\" width=\"22\" height=\"16\" rx=\"5\" fill=\"#ff394e\"/><path fill=\"white\" d=\"M10 8v8l7-4Z\"/>","facebook":"<circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"#247cff\"/><path fill=\"white\" d=\"M14 23v-9h3l.5-3.6H14V9q0-2 2-2h2V4h-3q-5 0-5 5v1.4H7V14h3v9Z\"/>","tiktok":"<path transform=\"translate(-0.8 -0.7)\" fill=\"#31e4ea\" d=\"M13 2h3q1 5 6 5v3q-4 0-6-2v8a6.5 6.5 0 1 1-7-6.5v3.4A3.1 3.1 0 1 0 13 16Z\"/><path transform=\"translate(0.8 0.7)\" fill=\"#ff2859\" d=\"M13 2h3q1 5 6 5v3q-4 0-6-2v8a6.5 6.5 0 1 1-7-6.5v3.4A3.1 3.1 0 1 0 13 16Z\"/><path transform=\"translate(0 0)\" fill=\"white\" d=\"M13 2h3q1 5 6 5v3q-4 0-6-2v8a6.5 6.5 0 1 1-7-6.5v3.4A3.1 3.1 0 1 0 13 16Z\"/>"}
+ $('editQuick').onclick=()=>source?tab(1):$('openPicker').click()
+ $('quickLink').onclick=()=>{$('url').scrollIntoView({block:'center'});$('url').focus()}
+ function tool(id){
+   tab(1)
+   if(!source||$('tools').hidden){
+     const input=$('file')
+     window.quickTool?.abort()
+     window.quickTool=new AbortController()
+     input.addEventListener('change',()=>{
+       if(input.files?.length)v.addEventListener('loadedmetadata',()=>{if(!$('tools').hidden)tool(id)},{once:true})
+     },{once:true,capture:true,signal:window.quickTool.signal})
+     input.oncancel=()=>window.quickTool.abort()
+     input.click()
+     return
+   }
+   const target=$(id),group=target.closest('details')
+   if(group)group.open=true
+   target.scrollIntoView({block:'center'})
+ }
+ $('quickArt').onclick=()=>tool('coverTitle')
+ $('quickAI').onclick=()=>tool('analyzeAll')
+ $('quickSub').onclick=()=>tool('sub')
  const metric=(n,label)=>n==null?'':number(n)+' '+label
  function draw(){
    let total=0,counts=0,connected=0,rows=[]
    for(const [id,card] of cards){
      const s=snapshots.get(id)
-     card.querySelector('small').textContent=s?.label||'Conectar cuenta →'
+     card.querySelector('small').textContent=s?.label||card.dataset.caption
+     card.querySelector('b').textContent=s?.active?'Activo':'Conectar'
+     const mirror=$('settings-'+id)
+     if(mirror)mirror.querySelector('b').textContent=s?.active?'Activo':'Conectar'
      if(!s?.active)continue
      connected++
      if(s.count!=null){total+=Number(s.count);counts++}
      if(!$('feedFilter').value||$('feedFilter').value===id)rows.push(...s.rows)
    }
-   $('connections').textContent=connected+' de 3 cuentas conectadas · '+counts+' con cifra visible'
+   $('connections').textContent=connected+' de 3 conectadas'
    $('audience').textContent=counts?number(total):'—'
    const feed=$('socialFeed')
-   feed.textContent=rows.length?'':'Sin publicaciones disponibles para esta selección.'
+   feed.textContent=rows.length?'':connected?'Sin publicaciones para esta selección.':'Conecta una red para ver aquí tus videos y publicaciones.'
    for(const row of rows.sort((a,b)=>b.time-a.time).slice(0,28)){
      const line=document.createElement('button'),label=document.createElement('small'),title=document.createElement('strong')
      line.style.cssText='display:block;background:transparent;text-align:left;border-radius:0;border-bottom:1px solid #ffffff18;padding:14px 0;overflow-wrap:anywhere'
@@ -118,7 +156,7 @@
      $('syncNote').textContent='Consulta · '+new Date().toLocaleTimeString('es-SV')+' · Revisa las tarjetas para ver el estado.'
    }finally{$('syncAll').disabled=false}
  }
- home.prepend(launcher)
+
  const pages=new Map()
  const configs=[
  ['youtube','YouTube','Canal, contenido y rendimiento','#ff8889','#4b232e',`
@@ -158,9 +196,13 @@
    const page=document.createElement('div'),card=document.createElement('button')
    card.className='networkCard';page.className='networkPage'
    card.style.cssText=page.style.cssText='--accent:'+color+';--tint:'+tint
-   card.innerHTML='<span><strong>'+name+'</strong><small>'+caption+'</small></span><b>→</b>'
+   card.innerHTML='<i><svg aria-hidden="true" viewBox="0 0 24 24">'+logos[key]+'</svg></i><span><strong>'+name+'</strong><small></small></span><b>›</b>'
+   card.dataset.caption=caption
    card.onclick=()=>window.openNetwork(key)
    $('accountCards').append(card);cards.set(key,card)
+   const mirror=card.cloneNode(true);mirror.id='settings-'+key
+   mirror.querySelector('small').textContent=caption
+   mirror.onclick=card.onclick;$('settingsNetworks').append(mirror)
    page.hidden=true;page.id='page-'+key
    page.innerHTML=`<button class="link" id="back-${key}">← Mis canales</button>
    <h1>${name}</h1>${overview}
@@ -251,6 +293,7 @@
  }
  window.addEventListener('popstate',route)
  window.addEventListener('clip-account',()=>{if(window.clipAccount)tiktok()})
+ if(window.clipAccount)tiktok()
  draw()
  if(pages.has(location.hash.slice(1)))route()
   $('goComments').onclick=()=>tab(4)
@@ -280,7 +323,7 @@
    return r.json()
  }
  const api='https://www.googleapis.com/youtube/v3/'
- const number=n=>Number(n).toLocaleString('es-SV')
+
  async function recent(){
    const key=token,list=$('videos')
    list.textContent='Cargando videos…'
