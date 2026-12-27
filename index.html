@@ -163,7 +163,7 @@ body.locked main,body.locked nav{display:none!important}
 </main><nav><button class=on data-i=plus>Crear</button><button data-i=cut>Editor</button><button data-i=time>Historial</button><button data-i=sliders>Ajustes</button><button data-i=comments>Comentarios</button></nav><div hidden id=toast role=status></div><button id=stop hidden>Cancelar</button><script>const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d'),buttons=[...document.querySelectorAll('nav button')];
 const paths={comments:'M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2ZM8 8h8M8 12h5',sliders:'M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8ZM13 15H17V19H13Z',plus:'M12 6V18M6 12H18M12 2A10 10 0 1 0 12.01 2',cut:'M3 5H21V19H3ZM8 5V19M16 5V19M3 10H8M16 10H21M3 15H8M16 15H21',time:'M12 2A10 10 0 1 0 12.01 2M12 6V12L16 14'};
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+paths[b.dataset.i]+'"/></svg>'))
-function tab(n){buttons.forEach((b,i)=>{b.classList.toggle('on',i==n);document.querySelectorAll('section')[i].hidden=i!=n});if(n!=1)v.pause();$('out').pause();window.scrollTo(0,0)}
+function tab(n){window.closeNetwork?.();buttons.forEach((b,i)=>{b.classList.toggle('on',i==n);document.querySelectorAll('section')[i].hidden=i!=n});if(n!=1)v.pause();$('out').pause();window.scrollTo(0,0)}
 buttons.forEach((b,i)=>b.onclick=()=>tab(i))
 let timer,source,media,rec,ctx,src,gain,dest,outputURL,historyList=[]
 try{const rows=JSON.parse(localStorage.getItem('cliplistoHistory')||'[]');if(Array.isArray(rows))historyList=rows.filter(h=>h&&typeof h.name==='string').slice(0,100)}catch{}
@@ -211,9 +211,10 @@ async function setupGoogle(){
  const app=core.initializeApp(config.firebaseConfig)
  guard.initializeAppCheck(app,{provider:new guard.ReCaptchaEnterpriseProvider(config.siteKey),isTokenAutoRefreshEnabled:true})
  const session=auth.getAuth(app)
- window.authorizeChannel=async()=>{
+ window.authorizeChannel=async(analytics=false)=>{
    const p=new auth.GoogleAuthProvider()
    for(const scope of ['youtube.upload','youtube.readonly'])p.addScope('https://www.googleapis.com/auth/'+scope)
+   if(analytics)p.addScope("https://www.googleapis.com/auth/yt-analytics.readonly")
    const result=await auth.reauthenticateWithPopup(session.currentUser,p)
    return auth.GoogleAuthProvider.credentialFromResult(result)?.accessToken
  }
@@ -356,11 +357,11 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{up
 ;(()=>{
 let pages=[],sending=false,connected=false,uploaded=new WeakSet()
 const box=document.createElement('div')
-box.className='panel'
+box.id='metaPublisher';box.className='panel'
 box.innerHTML='<strong>Mi página de Facebook</strong><p>Conecta la cuenta que administra tu página. El acceso solo se conserva en esta pestaña.</p><label id="appIdLabel">ID público de la app de Meta<input id="metaApp" inputmode="numeric" autocomplete="off" placeholder="ID de la aplicación"></label><button id="connectMeta" class="go">Preparar conexión</button><div id="admin" hidden><label>Página<select id="page"></select></label><button id="checkPage">Ver últimas publicaciones</button><div id="posts"></div><p>Se enviará el MP4 original con el título de Facebook. La portada se guarda aparte.</p><label>Programación opcional<input type="datetime-local" id="when"></label><button id="sendReel" class="go">Revisar y enviar reel</button><button class="link" id="disconnect">Desconectar</button></div><p role="status" id="feedback"></p>'
 document.querySelectorAll('section')[3].append(box)
 const jump=document.createElement('button')
-jump.className='go';jump.textContent='Gestionar mi página';jump.onclick=()=>{tab(3);box.scrollIntoView({block:'start'})}
+jump.className='go';jump.textContent='Gestionar mi página';jump.onclick=()=>{if(window.openNetwork)return window.openNetwork('facebook',true);tab(3);box.scrollIntoView({block:'start'})}
 $('cp').parentNode.after(jump)
 const msg=t=>$('feedback').textContent=t
 const current=()=>pages[$('page').selectedIndex]
@@ -411,7 +412,7 @@ action('checkPage',async()=>{
 })
 action('sendReel',async()=>{
  if(sending)return
- const file=source,p=current(),description=$('topic').value.trim(),when=$('when').value
+ const file=window.fbDraft?window.fbDraft.file:source,p=current(),description=($('socialFB')||$('topic')).value.trim(),when=$('when').value
  if(!file||file.type!=='video/mp4')return msg('Elige un original MP4 para enviar a Facebook.')
  if(uploaded.has(file))return msg('Ya se solicitó el envío. Comprueba Meta antes de volver a intentarlo.')
  const due=when?Math.floor(new Date(when).getTime()/1000):0
@@ -433,4 +434,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=6"></script><script src="./providers.js?v=1"></script><script src="./studio.js?v=4"></script><script src="./social.js?v=1"></script></body></html>
+})()</script><script src="./comments.js?v=6"></script><script src="./providers.js?v=1"></script><script src="./studio.js?v=4"></script><script src="./social.js?v=2"></script></body></html>
