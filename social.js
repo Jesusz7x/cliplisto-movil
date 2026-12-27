@@ -280,6 +280,7 @@
      tabs.className='studioTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Secciones de '+name)
      const activity=document.createElement('div'),account=document.createElement('div')
      activity.className='activity';account.className='account'
+     banner.after(tabs,composer,activity,account)
      activity.append(overview,...extras)
      if(key==='facebook'){
        const meta=$('metaPublisher')
@@ -310,7 +311,6 @@
      const hint=document.createElement('p')
      hint.textContent='El permiso se guarda cifrado en este navegador. Para revocarlo por completo, retira el acceso en '+name+'.'
      account.prepend(hint);account.append(accountHelp)
-     banner.after(tabs,composer,activity,account)
      const sections=[composer,activity,account]
      function select(n){
        sections.forEach((el,i)=>{el.hidden=i!==n;tabs.children[i].setAttribute('aria-pressed',String(i===n))})
