@@ -129,12 +129,11 @@
        id:'tiktok',network:'TikTok',title:p.title,url:p.share_url,time:p.create_time*1000,
        metrics:join(metric(p.view_count,'vistas'),metric(p.like_count,'Me gusta'),metric(p.comment_count,'comentarios'))}))})
      $('ttInfo').textContent=label
-     $('ttAuth').hidden=true
    }catch(e){
      if(rev!==ttRev)return
      tt=null;snapshots.delete('tiktok');$('ttInfo').textContent=e.message
    }
-   $('ttUpload').hidden=!tt?.upload;$('ttLogout').hidden=!tt
+   $('ttUpload').hidden=!tt?.upload;$('ttLogout').hidden=!window.connections.linked('tiktok')
    draw()
  }
  $('feedFilter').onchange=draw
@@ -162,9 +161,13 @@
  ['youtube','YouTube','Canal, contenido y rendimiento','#ff8889','#4b232e',`
  <div class="panel">
  <a id="studioLink" href="https://studio.youtube.com/" target="_blank" rel="noreferrer">YouTube Studio ↗</a>
- <button id="channel">Conectar con Google</button><p id="stats"></p>
+ <button id="channel">Iniciar sesión con YouTube</button>
+ <button class="link" id="rememberYT">Mantener YouTube conectado</button>
+ <button class="link" id="leaveYT" hidden>Desconectar YouTube de este dispositivo</button><p id="stats"></p>
  <button id="analytics" hidden>Consultar últimos 28 días</button>
  <p role="status" id="report"></p></div>
+ <details class="panel"><summary>Comentarios de YouTube</summary>
+ <button id="readYT">Ver comentarios recientes</button><p id="commentStatus" role="status"></p><div id="threadYT"></div></details>
  <details class="panel" open><summary>Contenido reciente</summary><p id="videos">Conecta tu canal para ver tus videos.</p>
  <button id="reloadVideos" hidden>Actualizar videos</button></details>`,` <label>Título<input id="socialTitle" maxlength="100"></label>
  <label>Descripción<textarea rows="4" id="socialDesc"></textarea></label>
@@ -176,12 +179,11 @@
 `,['ytTitle','ytDesc'],['socialTitle','socialDesc']],
  ['tiktok','TikTok','Video, hashtags y TikTok Studio','#65f1e6','#124044',`
  <div class="panel">
- <button id="ttLogin">Conectar TikTok</button>
- <a hidden id="ttAuth" target="_blank" rel="noreferrer">Autorizar en TikTok ↗</a>
- <p id="ttInfo" role="status">La sesión dura hasta que venza el acceso o se reinicie el servidor.</p>
- <button id="ttReload">Actualizar cuenta</button><button hidden id="ttLogout">Desconectar del servidor</button>
+ <button id="ttLogin">Iniciar sesión con TikTok</button>
+ <p id="ttInfo" role="status">La conexión se recuerda en este dispositivo.</p>
+ <button id="ttReload">Actualizar cuenta</button><button hidden id="ttLogout">Desconectar de este dispositivo</button>
  <a href="https://www.tiktok.com/tiktokstudio" target="_blank" rel="noreferrer">TikTok Studio ↗</a>
- <p>Prepara tu publicación aquí y confírmala en TikTok.</p></div>`,` <label>Texto y hashtags<textarea rows="4" id="socialTik"></textarea></label>
+ <p>Finaliza la publicación y responde los comentarios desde TikTok Studio.</p></div>`,` <label>Texto y hashtags<textarea rows="4" id="socialTik"></textarea></label>
  <button id="copyTik">Copiar texto</button>
  <button class="go" hidden id="ttUpload">Enviar borrador por API</button><button id="shareTik">Compartir original</button>
  <p id="tikMsg" role="status">Elige TikTok en Compartir y termina la publicación en la app.</p>
@@ -237,20 +239,12 @@
    $('use-'+key).onclick=draft.import
  }
  $('ttLogin').onclick=async()=>{
-   $('ttAuth').hidden=true
-   try{
-     const {url}=await window.tiktokRequest('login')
-     if(new URL(url).origin!=='https://www.tiktok.com')throw Error('Inicio de sesión inválido.')
-     $('ttAuth').href=url;$('ttAuth').hidden=false
-     $('ttInfo').textContent='Pulsa Autorizar y después vuelve a esta pantalla y actualiza tu cuenta.'
-   }catch(e){$('ttInfo').textContent=e.message}
+   try{await window.connections.start('tiktok')}catch(e){$('ttInfo').textContent=e.message}
  }
  $('ttReload').onclick=tiktok
- $('ttLogout').onclick=async()=>{
-   try{
-     await window.tiktokRequest('logout');ttRev++;tt=null;snapshots.delete('tiktok')
-     $('ttLogout').hidden=$('ttUpload').hidden=$('ttAuth').hidden=true;$('ttInfo').textContent='Sesión eliminada de ClipListo.';draw()
-   }catch(e){$('ttInfo').textContent=e.message}
+ $('ttLogout').onclick=()=>{
+   window.connections.drop('tiktok');ttRev++;tt=null;snapshots.delete('tiktok')
+   $('ttLogout').hidden=$('ttUpload').hidden=true;$('ttInfo').textContent='Cuenta desconectada de este dispositivo.';draw()
  }
  $('ttUpload').onclick=async()=>{
    const file=pages.get('tiktok').file,msg=$('tikMsg')
@@ -292,8 +286,7 @@
    else tab(key==='comentarios'?4:0)
  }
  window.addEventListener('popstate',route)
- window.addEventListener('clip-account',()=>{if(window.clipAccount)tiktok()})
- if(window.clipAccount)tiktok()
+
  draw()
  if(pages.has(location.hash.slice(1)))route()
   $('goComments').onclick=()=>tab(4)
@@ -355,7 +348,7 @@
    const out=$('report'),id=channelId
    $('analytics').disabled=true;out.textContent='Consultando YouTube Analytics…'
    try{
-     const key=await window.authorizeChannel(true)
+     const key=window.connections.linked('youtube')?token:await window.authorizeChannel(true)
      if(!key)throw Error()
      const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10)
      const params=new URLSearchParams({ids:'channel=='+id,startDate:day(28),endDate:day(1),metrics:'views,estimatedMinutesWatched,subscribersGained,subscribersLost'})
@@ -384,7 +377,9 @@
      snapshots.set('youtube',{active:true,count:st.hiddenSubscriberCount?null:st.subscriberCount,label:$('stats').textContent,rows:[]})
      draw()
      await recent()
-     connect.textContent='Renovar con Google'
+     connect.textContent='Cambiar canal'
+     $('leaveYT').hidden=false
+     $('rememberYT').hidden=window.connections.linked('youtube')
      upload.disabled=false;say('Canal conectado.')
 
  }
@@ -394,11 +389,11 @@
    try{await loadYT(token)}catch{token=null;snapshots.set('youtube',{label:'Renueva el acceso de Google'});draw();say('Renueva tu conexión.')}
    finally{connect.disabled=false;upload.disabled=!token}
  }
- connect.onclick=()=>window.clipStartYouTube()
+ connect.onclick=()=>window.connections.linked('youtube')?$('rememberYT').onclick():window.clipStartYouTube()
  window.clipStartYouTube=async(supplied)=>{
    snapshots.delete('youtube');draw()
    connect.disabled=upload.disabled=true
-   token=null;channelId=null;$('stats').textContent=$('videos').textContent=$('report').textContent='';$('analytics').hidden=$('reloadVideos').hidden=true;$('studioLink').href='https://studio.youtube.com/'
+   token=null;channelId=null;$('threadYT').replaceChildren();$('commentStatus').textContent='';$('stats').textContent=$('videos').textContent=$('report').textContent='';$('analytics').hidden=$('reloadVideos').hidden=true;$('studioLink').href='https://studio.youtube.com/'
    try{
      const key=supplied||await window.authorizeChannel()
      if(!key)throw Error()
@@ -440,4 +435,74 @@
    }catch{say('Sin confirmación. Comprueba YouTube Studio antes de repetir.')}
    finally{meter.hidden=true;connect.disabled=false;upload.disabled=!token}
  }
+ let refreshTimer
+ async function restoreYouTube(){
+   clearTimeout(refreshTimer)
+   try{
+     const data=await window.connections.restore('youtube')
+     await window.clipStartYouTube(data.access)
+     if(token===data.access&&window.connections.linked('youtube'))refreshTimer=setTimeout(restoreYouTube,Math.max(60000,data.expires*1000-Date.now()-90000))
+   }catch(e){$('rememberYT').hidden=false;say(e.message)}
+ }
+ $('rememberYT').onclick=async()=>{
+   try{await window.connections.start('youtube')}catch(e){say(e.message+' Puedes usar Iniciar sesión con YouTube para esta sesión.')}
+ }
+ $('leaveYT').onclick=()=>{
+   window.connections.drop('youtube');clearTimeout(refreshTimer)
+   token=channelId=playlist=name=null;snapshots.delete('youtube');draw()
+   $('threadYT').replaceChildren();$('receipt').replaceChildren()
+   for(const id of ['commentStatus','stats','report','videos'])$(id).textContent=''
+   $('leaveYT').hidden=$('analytics').hidden=$('reloadVideos').hidden=true
+   $('rememberYT').hidden=false;upload.disabled=true;connect.textContent='Iniciar sesión con YouTube'
+   say('Conexión eliminada de este dispositivo. Puedes revocar el permiso en Google.')
+ }
+ $('readYT').onclick=async()=>{
+   const channel=channelId,area=$('threadYT'),status=$('commentStatus')
+   if(!channel)return status.textContent='Conecta un canal primero.'
+   $('readYT').disabled=true;area.replaceChildren();status.textContent='Cargando…'
+   try{
+     const key=window.connections.linked('youtube')?token:await window.authorizeChannel(false,true)
+     const me=await queryYT(api+'channels?part=id&mine=true',key)
+     if(channel!==channelId||!me.items?.some(i=>i.id===channel))throw Error()
+     const result=await queryYT(api+'commentThreads?part=snippet&order=time&textFormat=plainText&maxResults=15&allThreadsRelatedToChannelId='+encodeURIComponent(channel),key)
+     if(channelId!==channel)return
+     status.textContent=result.items.length?'Revisa cada respuesta antes de enviarla.':'Sin comentarios recientes.'
+     for(const row of result.items){
+       const c=row.snippet.topLevelComment,box=document.createElement('div'),author=document.createElement('strong'),body=document.createElement('p')
+       box.className='panel';author.textContent=c.snippet.authorDisplayName;body.textContent=c.snippet.textDisplay
+       box.append(author,body);area.append(box)
+       if(!row.snippet.canReply)continue
+       const input=document.createElement('textarea'),send=document.createElement('button'),msg=document.createElement('small')
+       input.placeholder='Tu respuesta';input.maxLength=10000;send.textContent='Responder'
+       box.append(input,send,msg)
+       send.onclick=async()=>{
+         const text=input.value.trim()
+         if(!text||channel!==channelId||!confirm('¿Responder desde '+name+' a '+author.textContent+'?\\n'+text))return
+         send.disabled=true
+         try{
+           const r=await fetch(api+'comments?part=snippet',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({snippet:{parentId:c.id,textOriginal:text}})})
+           if(!r.ok)throw Error()
+           msg.textContent='Respuesta enviada.';input.disabled=true
+         }catch{msg.textContent='Sin confirmación. Comprueba YouTube antes de volver a intentarlo.'}
+       }
+     }
+   }catch{status.textContent='Revisa los permisos de comentarios y el canal autorizado.'}
+   finally{$('readYT').disabled=false}
+ }
+ async function reconnect(){
+   if(!window.clipAccount||!window.connections)return
+   const {netBack,linked,restore}=window.connections
+   if(netBack)show(netBack)
+   if(linked('youtube'))$('leaveYT').hidden=false
+   if(linked('facebook'))$('dropPage').hidden=false
+   if(linked('tiktok'))$('ttLogout').hidden=false
+   if(netBack==='facebook'||linked('facebook'))window.restoreFacebook()
+   if(netBack==='youtube'||linked('youtube'))restoreYouTube()
+   if(netBack==='tiktok'){
+     try{await restore('tiktok')}catch(e){$('ttInfo').textContent=e.message;return}
+   }
+   if(linked('tiktok'))tiktok()
+ }
+ window.addEventListener('clip-account',reconnect)
+ reconnect()
 })()

@@ -158,7 +158,7 @@ main .hero{padding:14px;background:#151f30;border-radius:18px}
 <section hidden><h1>Historial</h1><p>Solo se guardan los nombres y fechas de exportación en este dispositivo. Guarda los videos en Fotos o Archivos.</p><div id=recent></div><button id=clear class=link>Borrar historial</button></section>
 <section hidden id="settings"><div class="topline"><h1>Ajustes</h1><button id=refreshApp class=link>Actualizar app</button></div>
 <div class="panel profile"><span id="initials">G</span><div><small>Cuenta de Google</small><strong id=identity>Conectando…</strong></div><button id=verify class=link disabled>Continuar con Google</button></div>
-<h2>Cuentas vinculadas</h2><div id="settingsNetworks"></div>
+<h2>Cuentas vinculadas</h2><small>Las conexiones guardadas se recuerdan en este dispositivo para tu cuenta de Google. Desconéctalas desde cada red antes de compartir el dispositivo.</small><div id="settingsNetworks"></div>
 <h2>Asistente de IA</h2><div class="panel" id="providers">
 
 <label>Modelo predeterminado<select id="provider"><option value="gemini">Google Gemini</option><option value="openai">OpenAI · API</option></select></label>
@@ -181,7 +181,7 @@ main .hero{padding:14px;background:#151f30;border-radius:18px}
 <button id="clearChat">Quitar conversación</button></details>
 <p id="styleState" role="status"></p>
 </div>
-<details class="panel"><summary>Instalación y privacidad</summary><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. El proveedor elegido recibe los datos de cada tarea. OpenAI recibe capturas y audio mediante Render. El original se conserva intacto. La cuenta y el historial de Windows son independientes.</p></details><small>ClipListo Studio · 5.1</small></section>
+<details class="panel"><summary>Instalación y privacidad</summary><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. El proveedor elegido recibe los datos de cada tarea. OpenAI recibe capturas y audio mediante Render. El original se conserva intacto. La cuenta y el historial de Windows son independientes.</p></details><small>ClipListo Studio · 5.2</small></section>
 <section id="cmRoot" hidden>
   <h1>Comentarios</h1>
   <div class="cm-intro"><span class="cm-dot"></span><span>Facebook</span><small>Solo bajo tu control</small></div>
@@ -289,9 +289,10 @@ async function setupGoogle(){
  const app=core.initializeApp(config.firebaseConfig)
  guard.initializeAppCheck(app,{provider:new guard.ReCaptchaEnterpriseProvider(config.siteKey),isTokenAutoRefreshEnabled:true})
  const session=auth.getAuth(app)
- window.authorizeChannel=async(analytics=false)=>{
+ window.authorizeChannel=async(analytics=false,comments=false)=>{
    const p=new auth.GoogleAuthProvider()
    for(const scope of ['youtube.upload','youtube.readonly'])p.addScope('https://www.googleapis.com/auth/'+scope)
+   if(comments)p.addScope("https://www.googleapis.com/auth/youtube.force-ssl")
    if(analytics)p.addScope("https://www.googleapis.com/auth/yt-analytics.readonly")
    const result=await auth.reauthenticateWithPopup(session.currentUser,p)
    return auth.GoogleAuthProvider.credentialFromResult(result)?.accessToken
@@ -465,7 +466,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{up
 let pages=[],sending=false,connected=false,uploaded=new WeakSet()
 const box=document.createElement('div')
 box.id='metaPublisher';box.className='panel'
-box.innerHTML='<strong>Mi página de Facebook</strong><p>Conecta la cuenta que administra tu página. El acceso solo se conserva en esta pestaña.</p><details id="appIdLabel"><summary>Configuración del administrador</summary><label>ID público de la app de Meta<input id="metaApp" inputmode="numeric" autocomplete="off" placeholder="ID de la aplicación"></label></details><button id="connectMeta" class="go">Conectar Facebook</button><div id="admin" hidden><label>Página<select id="page"></select></label><button id="checkPage">Ver últimas publicaciones</button><div id="posts"></div><p>Se enviará el MP4 original con el título de Facebook. La portada se guarda aparte.</p><label>Programación opcional<input type="datetime-local" id="when"></label><button id="sendReel" class="go">Revisar y enviar reel</button><button class="link" id="disconnect">Desconectar</button></div><p role="status" id="feedback"></p>'
+box.innerHTML='<strong>Mi página de Facebook</strong><p>Conecta la cuenta que administra tu página. La conexión se recuerda en este dispositivo.</p><button id="connectMeta" class="go">Iniciar sesión con Facebook</button><div id="admin" hidden><label>Página<select id="page"></select></label><button id="checkPage">Ver últimas publicaciones</button><div id="posts"></div><p>Se enviará el MP4 original con el título de Facebook. La portada se guarda aparte.</p><label>Programación opcional<input type="datetime-local" id="when"></label><button id="sendReel" class="go">Revisar y enviar reel</button><button class="link" id="disconnect">Desconectar</button></div><button class="link" id="dropPage" hidden>Olvidar conexión guardada</button><p role="status" id="feedback"></p>'
 document.querySelectorAll('section')[3].append(box)
 const jump=document.createElement('button')
 jump.className='go';jump.textContent='Gestionar mi página';jump.onclick=()=>{if(window.openNetwork)return window.openNetwork('facebook',true);tab(3);box.scrollIntoView({block:'start'})}
@@ -492,50 +493,22 @@ window.pageSummary=async()=>{
 }
 window.clipCommentPage=()=>current()
 const changedPage=()=>window.dispatchEvent(new Event('clip-page'))
-function connect(){
- FB.login(response=>{
-  const token=response.authResponse?.accessToken
-  if(!token)return msg('Inicio de sesión cancelado.')
-  graph('me/accounts',token,{fields:'id,name,access_token',limit:100}).then(data=>{
-   pages=data.data.filter(p=>p.access_token)
-   if(!pages.length)return msg('No hay páginas autorizadas.')
-   $('page').replaceChildren(...pages.map(p=>new Option(p.name,p.id)))
-   $('admin').hidden=false;$('connectMeta').hidden=true
-   changedPage();msg('Página conectada. Revisa la selección antes de publicar.')
-  }).catch(e=>msg(e.message))
- },{scope:'pages_show_list,pages_read_engagement,pages_manage_posts,pages_read_user_content,pages_manage_engagement'})
+window.restoreFacebook=async()=>{
+  try{
+    const data=await window.connections.restore('facebook')
+    pages=data.pages
+    if(!pages.length)throw Error('Selecciona una página que administras al autorizar Facebook.')
+    $('page').replaceChildren(...pages.map(p=>new Option(p.name,p.id)))
+    const last=localStorage.getItem('clip.page.'+window.clipAccount.uid)
+    if(pages.some(p=>p.id===last))$('page').value=last
+    $('admin').hidden=false;$('connectMeta').hidden=true;$('dropPage').hidden=true
+    changedPage();msg('Conectada · '+current().name)
+  }catch(e){$('dropPage').hidden=!window.connections.linked('facebook');msg(e.message)}
 }
-function prepareMeta(id){
- if(connected||!/^\d{5,25}$/.test(id))return
- $('metaApp').value=id
- loadMeta(id)
-}
-window.addEventListener('clip-account',async()=>{
- const user=window.clipAccount
- if(!user)return
- try{
-   const res=await fetch('https://cliplisto-videos-9c2e.onrender.com/social-config',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken()},redirect:'error',cache:'no-store'})
-   if(!res.ok||window.clipAccount!==user)return
-   const config=await res.json()
-   if(config.meta)prepareMeta(config.meta)
- }catch{}
-})
-action('connectMeta',()=>{
- if(connected)return connect()
- const id=$('metaApp').value.trim()
- if(!/^\d{5,25}$/.test(id))return msg('Facebook aún no está configurado por el administrador.')
- loadMeta(id)
-})
-function loadMeta(id){
- if($('connectMeta').disabled)return
- $('connectMeta').disabled=true
- const s=document.createElement('script');s.src='https://connect.facebook.net/es_ES/sdk.js'
- s.onload=()=>{FB.init({appId:id,version:'v24.0',cookie:false,xfbml:false,autoLogAppEvents:false});connected=true;$('connectMeta').disabled=false;$('appIdLabel').hidden=true;$('connectMeta').textContent='Continuar con Facebook'}
- s.onerror=()=>{msg('No se pudo cargar Facebook.');$('connectMeta').disabled=false}
- document.head.append(s)
-}
-$('page').onchange=()=>{changedPage();$('posts').replaceChildren();msg('')}
-action('disconnect',()=>{pages=[];changedPage();$('page').replaceChildren();$('posts').replaceChildren();$('admin').hidden=true;$('connectMeta').hidden=false;msg('Sesión local desconectada. Puedes revocar el permiso desde Facebook.')})
+$('dropPage').onclick=()=>$('disconnect').click()
+action('connectMeta',async()=>{try{await window.connections.start('facebook')}catch(e){msg(e.message)}})
+$('page').onchange=()=>{localStorage.setItem('clip.page.'+window.clipAccount.uid,$('page').value);changedPage();$('posts').replaceChildren();msg('')}
+action('disconnect',()=>{$('dropPage').hidden=true;window.connections.drop('facebook');localStorage.removeItem('clip.page.'+window.clipAccount.uid);pages=[];changedPage();$('page').replaceChildren();$('posts').replaceChildren();$('admin').hidden=true;$('connectMeta').hidden=false;msg('Sesión local desconectada. Puedes revocar el permiso desde Facebook.')})
 action('checkPage',async()=>{
  const p=current()
  const data=await graph(p.id+'/published_posts',p.access_token,{fields:'message,created_time,permalink_url,reactions.limit(0).summary(true),comments.limit(0).summary(true)',limit:5})
@@ -572,4 +545,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=7"></script><script src="./providers.js?v=51"></script><script src="./studio.js?v=6"></script><script src="./social.js?v=51"></script></body></html>
+})()</script><script src="./comments.js?v=7"></script><script src="./providers.js?v=51"></script><script src="./studio.js?v=61"></script><script src="./social.js?v=61"></script></body></html>

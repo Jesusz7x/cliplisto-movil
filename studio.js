@@ -231,8 +231,51 @@
     }
     return res;
   }
+  const endpoint={facebook:'www.facebook.com',youtube:'accounts.google.com',tiktok:'www.tiktok.com'}
+  const storage=(net)=>'clip.social.v1.'+window.clipAccount.uid+'.'+net
+  const linked=net=>!!window.clipAccount&&!!localStorage.getItem(storage(net))
+  const call=async(net,action,payload={})=>(await request('/oauth/'+net+'/'+action,{'Content-Type':'application/json'},JSON.stringify(payload))).json()
+  const returning=location.hash.match(/^#return\/(youtube|facebook|tiktok)\/([A-Za-z0-9_-]+)$/)
+  if(returning)history.replaceState(null,'',location.pathname+'#'+returning[1])
+  const netBack=returning?.[1]
+  let consumed=false
+  window.connections={
+    linked,netBack,
+    drop(net){localStorage.removeItem(storage(net));sessionStorage.removeItem(storage(net)+'.proof')},
+    async start(net){
+      if((source||document.querySelector('[id^="asset-"]:not(:empty)')&&[...document.querySelectorAll('[id^="asset-"]')].some(n=>n.textContent.includes(' MB')))&&!confirm('Al salir para iniciar sesión se perderán los videos seleccionados y los cambios sin guardar. ¿Continuar?'))return
+      const {url,proof}=await call(net,'start')
+      if(new URL(url).origin!=='https://'+endpoint[net])throw Error('Destino no válido.')
+      sessionStorage.setItem(storage(net)+'.proof',proof)
+      location.assign(url)
+    },
+    async restore(net){
+      const k=storage(net),proofKey=k+'.proof'
+      let data
+      if(!consumed&&netBack===net){
+        consumed=true
+        const proof=sessionStorage.getItem(proofKey)
+        sessionStorage.removeItem(proofKey)
+        if(!proof||returning[2]==='cancel')throw Error('Conexión cancelada o vencida. Vuelve a intentarlo.')
+        data=await call(net,'finish',{proof,ticket:returning[2]})
+      }else{
+        const grant=localStorage.getItem(k)
+        if(!grant)throw Error('Inicia sesión para conectar tu cuenta.')
+        data=await call(net,'resume',{grant})
+        if(localStorage.getItem(k)!==grant)throw Error('La cuenta cambió.')
+      }
+      localStorage.setItem(k,data.grant)
+      return data
+    }
+  }
   window.tiktokRequest=async(action,file)=>{
-    return (await request('/tiktok/'+action,{'Content-Type':file?'video/mp4':'application/json'},file||'{}')).json()
+    const k=storage('tiktok'),connection=localStorage.getItem(k)
+    if(!connection)throw Error('Inicia sesión con TikTok para ver tu cuenta.')
+    const data=await (await request('/tiktok/'+action,{'Content-Type':file?'video/mp4':'application/json','X-Clip-Connection':connection},file||'{}')).json()
+    if(localStorage.getItem(k)!==connection)throw Error('La cuenta cambió.')
+    if(data.grant)localStorage.setItem(k,data.grant)
+    delete data.grant
+    return data
   }
   window.openTask=async task=>{
     if(!grant)throw Error('Guarda primero el acceso al servidor en Crear.');

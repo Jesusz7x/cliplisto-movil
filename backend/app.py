@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=['https://jesusz7x.github.io'],
-                   allow_methods=['POST'], allow_headers=['Authorization','Content-Type','X-Clip-Key','X-Clip-Access'])
+                   allow_methods=['POST'], allow_headers=['Authorization','Content-Type','X-Clip-Key','X-Clip-Access','X-Clip-Connection'])
 slot = threading.BoundedSemaphore(1)
 HOSTS = {'youtube.com','www.youtube.com','m.youtube.com','youtu.be',
          'facebook.com','www.facebook.com','m.facebook.com','fb.watch',
@@ -148,8 +148,5 @@ def ai(task: Task, authorization: str=Header(default=''), x_clip_access: str=Hea
 from tiktok import install
 install(app, identity)
 
-@app.post('/social-config')
-def social_config(authorization: str=Header(default='')):
-    identity(authorization)
-    meta = os.getenv('META_APP_ID','').strip()
-    return JSONResponse({'meta':meta if meta.isdigit() else ''},headers={'Cache-Control':'no-store'})
+from connections import install as install_oauth
+install_oauth(app, identity)
