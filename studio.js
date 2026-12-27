@@ -231,6 +231,10 @@
     }
     return res;
   }
+  window.tiktokRequest=async(action,file)=>{
+    if(!grant)throw Error('Guarda el acceso al servidor en Estudio.')
+    return (await request('/tiktok/'+action,{'Content-Type':file?'video/mp4':'application/json','X-Clip-Access':grant},file||'{}')).json()
+  }
   window.openTask=async task=>{
     if(!grant)throw Error('Guarda primero el acceso al servidor en Crear.');
     return (await request('/ai',{'Content-Type':'application/json','X-Clip-Access':grant},JSON.stringify(task))).json();

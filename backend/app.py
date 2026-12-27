@@ -144,3 +144,6 @@ def ai(task: Task, authorization: str=Header(default=''), x_clip_access: str=Hea
     if not secrets.compare_digest(x_clip_access.encode(),permission(uid).encode()):
         raise HTTPException(403,'Guarda el acceso al servidor en Crear.')
     return JSONResponse(run(task),headers={'Cache-Control':'no-store'})
+
+from tiktok import install
+install(app, identity, permission)

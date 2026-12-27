@@ -16,7 +16,108 @@
  `
  document.head.append(style)
  const home=document.querySelector('section'),launcher=document.createElement('div')
- launcher.innerHTML='<h2 style="font-size:19px;margin:12px 0">Mis canales</h2>'
+ const snapshots=new Map(), cards=new Map()
+ launcher.innerHTML=`
+ <div class="row"><h1>Estudio</h1><button id="syncAll" class="link">Actualizar ↻</button></div>
+ <div style="background:linear-gradient(130deg,#213b42,#1c2035);padding:18px;border-radius:20px">
+ <small id="connections">0 de 3 cuentas conectadas</small>
+ <strong style="display:block;font-size:34px;margin:6px 0" id="audience">—</strong>
+ <small>Seguidores y suscriptores · suma sin deduplicar</small>
+ <p id="syncNote" role="status">Conecta cada cuenta desde su tarjeta.</p>
+ <button class="go" id="commonVideo">Preparar video para las tres redes</button>
+ <input type="file" id="commonFile" hidden accept="video/mp4">
+ <small id="commonStatus">Revisa cada destino antes de enviar.</small></div>
+ <div id="accountCards"></div>
+ <details class="panel" open><summary>Últimas publicaciones</summary>
+ <select id="feedFilter" aria-label="Filtrar publicaciones"><option value="">Todas las redes</option><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option></select>
+ <div id="socialFeed"></div></details>`
+ const metric=(n,label)=>n==null?'':number(n)+' '+label
+ function draw(){
+   let total=0,counts=0,connected=0,rows=[]
+   for(const [id,card] of cards){
+     const s=snapshots.get(id)
+     card.querySelector('small').textContent=s?.label||'Conectar cuenta →'
+     if(!s?.active)continue
+     connected++
+     if(s.count!=null){total+=Number(s.count);counts++}
+     if(!$('feedFilter').value||$('feedFilter').value===id)rows.push(...s.rows)
+   }
+   $('connections').textContent=connected+' de 3 cuentas conectadas · '+counts+' con cifra visible'
+   $('audience').textContent=counts?number(total):'—'
+   const feed=$('socialFeed')
+   feed.textContent=rows.length?'':'Sin publicaciones disponibles para esta selección.'
+   for(const row of rows.sort((a,b)=>b.time-a.time).slice(0,28)){
+     const line=document.createElement('button'),label=document.createElement('small'),title=document.createElement('strong')
+     line.style.cssText='display:block;background:transparent;text-align:left;border-radius:0;border-bottom:1px solid #ffffff18;padding:14px 0;overflow-wrap:anywhere'
+     label.textContent=row.network+' · '+new Date(row.time).toLocaleDateString('es-SV')
+     title.textContent=(row.title||'Ver publicación').slice(0,95)
+     title.style.cssText='display:block;margin:5px 0'
+     line.append(label,title,row.metrics)
+     line.onclick=()=>{
+       try{
+         const url=new URL(row.url)
+         if(url.protocol==='https:'&&/(^|\.)(facebook\.com|youtube\.com|tiktok\.com)$/.test(url.hostname)){
+           window.open(url.href,'_blank','noopener,noreferrer');return
+         }
+       }catch{}
+       window.openNetwork(row.id)
+     }
+     feed.append(line)
+   }
+ }
+ const join=(...values)=>values.filter(Boolean).join(' · ')
+ let fbRev=0,ttRev=0,tt=null
+ async function facebook(){
+   const rev=++fbRev
+   try{
+     const data=await window.pageSummary()
+     if(rev!==fbRev)return
+     if(!data)snapshots.delete('facebook')
+     else snapshots.set('facebook',{active:true,count:data.count,label:join(data.name,metric(data.count,'seguidores'),data.posts?'':'Sin acceso a publicaciones'),
+       rows:(data.posts||[]).map(p=>({id:'facebook',network:'Facebook',title:p.message,time:Date.parse(p.created_time),url:p.permalink_url,
+         metrics:join(metric(p.reactions?.summary?.total_count,'reacciones'),metric(p.comments?.summary?.total_count,'comentarios'))}))})
+   }catch{if(rev===fbRev)snapshots.set('facebook',{label:'Revisar permisos de Meta'})}
+   draw()
+ }
+ window.addEventListener('clip-page',facebook)
+ async function tiktok(){
+   const rev=++ttRev
+   try{
+     const result=await window.tiktokRequest('summary')
+     if(rev!==ttRev)return
+     tt=result
+     const u=tt.user,label=join(u.display_name,metric(u.follower_count,'seguidores'),metric(u.likes_count,'Me gusta'),tt.videos?'':'Sin acceso a videos')
+     snapshots.set('tiktok',{active:true,count:u.follower_count,label,rows:(tt.videos||[]).map(p=>({
+       id:'tiktok',network:'TikTok',title:p.title,url:p.share_url,time:p.create_time*1000,
+       metrics:join(metric(p.view_count,'vistas'),metric(p.like_count,'Me gusta'),metric(p.comment_count,'comentarios'))}))})
+     $('ttInfo').textContent=label
+     $('ttAuth').hidden=true
+   }catch(e){
+     if(rev!==ttRev)return
+     tt=null;snapshots.delete('tiktok');$('ttInfo').textContent=e.message
+   }
+   $('ttUpload').hidden=!tt?.upload;$('ttLogout').hidden=!tt
+   draw()
+ }
+ $('feedFilter').onchange=draw
+ $('commonVideo').onclick=()=>$('commonFile').click()
+ $('commonFile').onchange=e=>{
+   const file=e.target.files[0];e.target.value=''
+   if(!file)return
+   if(file.type!=='video/mp4')return note('Elige un MP4 compatible con las tres redes.')
+   if(!confirm('Preparar '+file.name+' en las tres redes y reemplazar sus borradores actuales. ¿Continuar?'))return
+   for(const [id,d] of pages){d.file=file;$('asset-'+id).textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB'}
+   for(const id of ['socialTitle','socialDesc','socialFB','socialTik','kids','when'])$(id).value=''
+   $('privacy').value='private'
+   $('commonStatus').textContent=file.name+' · Abre cada tarjeta para editar y enviar. Nada publicado.'
+ }
+ $('syncAll').onclick=async()=>{
+   $('syncAll').disabled=true;$('syncNote').textContent='Consultando las cuentas…'
+   try{
+     await Promise.allSettled([facebook(),tiktok(),token?refreshYT():null])
+     $('syncNote').textContent='Consulta · '+new Date().toLocaleTimeString('es-SV')+' · Revisa las tarjetas para ver el estado.'
+   }finally{$('syncAll').disabled=false}
+ }
  home.prepend(launcher)
  const pages=new Map()
  const configs=[
@@ -36,10 +137,15 @@
  <p role="status" id="ytMsg"></p><div id="receipt"></div>
 `,['ytTitle','ytDesc'],['socialTitle','socialDesc']],
  ['tiktok','TikTok','Video, hashtags y TikTok Studio','#65f1e6','#124044',`
- <div class="panel"><a href="https://www.tiktok.com/tiktokstudio" target="_blank" rel="noreferrer">TikTok Studio ↗</a>
+ <div class="panel">
+ <button id="ttLogin">Conectar TikTok</button>
+ <a hidden id="ttAuth" target="_blank" rel="noreferrer">Autorizar en TikTok ↗</a>
+ <p id="ttInfo" role="status">La sesión dura hasta que venza el acceso o se reinicie el servidor.</p>
+ <button id="ttReload">Actualizar cuenta</button><button hidden id="ttLogout">Desconectar del servidor</button>
+ <a href="https://www.tiktok.com/tiktokstudio" target="_blank" rel="noreferrer">TikTok Studio ↗</a>
  <p>Prepara tu publicación aquí y confírmala en TikTok.</p></div>`,` <label>Texto y hashtags<textarea rows="4" id="socialTik"></textarea></label>
  <button id="copyTik">Copiar texto</button>
- <button class="go" id="shareTik">Compartir original</button>
+ <button class="go" hidden id="ttUpload">Enviar borrador por API</button><button id="shareTik">Compartir original</button>
  <p id="tikMsg" role="status">Elige TikTok en Compartir y termina la publicación en la app.</p>
  <a href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noreferrer">Abrir TikTok Studio ↗</a>
 `,['ttText'],['socialTik']],
@@ -54,7 +160,7 @@
    card.style.cssText=page.style.cssText='--accent:'+color+';--tint:'+tint
    card.innerHTML='<span><strong>'+name+'</strong><small>'+caption+'</small></span><b>→</b>'
    card.onclick=()=>window.openNetwork(key)
-   launcher.append(card)
+   $('accountCards').append(card);cards.set(key,card)
    page.hidden=true;page.id='page-'+key
    page.innerHTML=`<button class="link" id="back-${key}">← Mis canales</button>
    <h1>${name}</h1>${overview}
@@ -88,6 +194,33 @@
    }
    $('use-'+key).onclick=draft.import
  }
+ $('ttLogin').onclick=async()=>{
+   $('ttAuth').hidden=true
+   try{
+     const {url}=await window.tiktokRequest('login')
+     if(new URL(url).origin!=='https://www.tiktok.com')throw Error('Inicio de sesión inválido.')
+     $('ttAuth').href=url;$('ttAuth').hidden=false
+     $('ttInfo').textContent='Pulsa Autorizar y después vuelve a esta pantalla y actualiza tu cuenta.'
+   }catch(e){$('ttInfo').textContent=e.message}
+ }
+ $('ttReload').onclick=tiktok
+ $('ttLogout').onclick=async()=>{
+   try{
+     await window.tiktokRequest('logout');ttRev++;tt=null;snapshots.delete('tiktok')
+     $('ttLogout').hidden=$('ttUpload').hidden=$('ttAuth').hidden=true;$('ttInfo').textContent='Sesión eliminada de ClipListo.';draw()
+   }catch(e){$('ttInfo').textContent=e.message}
+ }
+ $('ttUpload').onclick=async()=>{
+   const file=pages.get('tiktok').file,msg=$('tikMsg')
+   if(!tt?.upload||!file||file.type!=='video/mp4'||file.size>33554432)return msg.textContent='Actualiza la cuenta y elige un MP4 de hasta 32 MiB.'
+   if(!confirm('¿Enviar '+file.name+' a la bandeja de '+tt.user.display_name+' por Render? El texto se pega al finalizar en TikTok.'))return
+   $('ttUpload').disabled=true;msg.textContent='Enviando el borrador…'
+   try{
+     await window.tiktokRequest('upload?account='+encodeURIComponent(tt.account),file)
+     msg.textContent='Video recibido. Copia el texto y revisa las notificaciones de TikTok para finalizar.'
+   }catch(e){msg.textContent=e.message+' Revisa TikTok antes de repetir.'}
+   finally{$('ttUpload').disabled=false}
+ }
  const shortcuts=document.createElement('div')
  $('saveOriginal').after(shortcuts)
  for(const [key,name] of configs){
@@ -117,6 +250,8 @@
    else tab(key==='comentarios'?4:0)
  }
  window.addEventListener('popstate',route)
+ window.addEventListener('clip-account',()=>{if(window.clipAccount)tiktok()})
+ draw()
  if(pages.has(location.hash.slice(1)))route()
   $('goComments').onclick=()=>tab(4)
  $('copyTik').onclick=async()=>{
@@ -155,6 +290,13 @@
      const results=ids.length?await queryYT(api+'videos?part=snippet,statistics,status&id='+encodeURIComponent(ids.join(',')),key):{items:[]}
      if(key!==token)return
      list.textContent=results.items.length?'':'Sin videos disponibles.'
+     const summary=snapshots.get('youtube')
+     if(summary){
+       summary.rows=results.items.map(v=>({id:'youtube',network:'YouTube',time:Date.parse(v.snippet.publishedAt),title:v.snippet.title,
+         url:'https://studio.youtube.com/video/'+encodeURIComponent(v.id)+'/edit',
+         metrics:join(metric(v.statistics?.viewCount,'vistas'),metric(v.statistics?.likeCount,'Me gusta'),metric(v.statistics?.commentCount,'comentarios'))}))
+       draw()
+     }
      for(const video of results.items){
        const a=document.createElement('a'),small=document.createElement('small')
        a.textContent=video.snippet.title
@@ -163,7 +305,7 @@
        a.href='https://studio.youtube.com/video/'+encodeURIComponent(video.id)+'/edit'
        a.target='_blank';a.rel='noreferrer';a.append(small);list.append(a)
      }
-   }catch{if(key===token)list.textContent='No se pudo leer el contenido. Renueva la conexión.'}
+   }catch{if(key===token){list.textContent='No se pudo leer el contenido. Renueva la conexión.';const s=snapshots.get('youtube');if(s){s.rows=[];s.label=$('stats').textContent+' · Sin acceso a videos';draw()}}}
  }
  $('reloadVideos').onclick=recent
  $('analytics').onclick=async()=>{
@@ -184,12 +326,7 @@
  let token,name
  const connect=$('channel'),upload=$('uploadYT'),meter=$('meter')
  const say=t=>$('ytMsg').textContent=t
- connect.onclick=async()=>{
-   connect.disabled=upload.disabled=true
-   token=null;channelId=null;$('stats').textContent=$('videos').textContent=$('report').textContent='';$('analytics').hidden=$('reloadVideos').hidden=true;$('studioLink').href='https://studio.youtube.com/'
-   try{
-     const key=await window.authorizeChannel()
-     if(!key)throw Error()
+ async function loadYT(key){
      const res=await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true',{headers:{Authorization:'Bearer '+key}})
      if(!res.ok)throw Error()
      const ch=(await res.json()).items?.[0]
@@ -198,11 +335,30 @@
      channelId=ch.id;playlist=ch.contentDetails.relatedPlaylists.uploads
      $('studioLink').href='https://studio.youtube.com/channel/'+encodeURIComponent(channelId)
      $('analytics').hidden=$('reloadVideos').hidden=false
-     recent()
+
      const st=ch.statistics
      $('stats').textContent=name+' · '+(st.hiddenSubscriberCount?'':st.subscriberCount+' suscriptores · ')+st.viewCount+' vistas · '+st.videoCount+' videos'
+     snapshots.set('youtube',{active:true,count:st.hiddenSubscriberCount?null:st.subscriberCount,label:$('stats').textContent,rows:[]})
+     draw()
+     await recent()
      connect.textContent='Renovar conexión'
      upload.disabled=false;say('Canal conectado.')
+
+ }
+ async function refreshYT(){
+   if(connect.disabled||upload.disabled)return
+   connect.disabled=upload.disabled=true
+   try{await loadYT(token)}catch{token=null;snapshots.set('youtube',{label:'Renueva el acceso de Google'});draw();say('Renueva tu conexión.')}
+   finally{connect.disabled=false;upload.disabled=!token}
+ }
+ connect.onclick=async()=>{
+   snapshots.delete('youtube');draw()
+   connect.disabled=upload.disabled=true
+   token=null;channelId=null;$('stats').textContent=$('videos').textContent=$('report').textContent='';$('analytics').hidden=$('reloadVideos').hidden=true;$('studioLink').href='https://studio.youtube.com/'
+   try{
+     const key=await window.authorizeChannel()
+     if(!key)throw Error()
+     await loadYT(key)
    }catch{say('No se pudo conectar. Revisa las ventanas emergentes, el consentimiento de Google y YouTube Data API v3.')}
    finally{connect.disabled=false}
  }
