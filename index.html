@@ -85,7 +85,7 @@ nav button:nth-child(3){order:4}
 header+div+section .hero>svg,.hero>svg{display:none}
 main .hero{padding:14px;background:#151f30;border-radius:18px}
 @media(max-width:365px){.actionsGrid button{font-size:12px}.utilities button{font-size:11px}.networkCard i{width:32px;height:32px}main .networkCard{gap:7px;padding:10px}.insight{padding:14px 12px}.insight small{font-size:12px}#connections{font-size:10px;right:8px;top:10px}nav button{font-size:10px}}
-</style></head><body class="locked"><div id="loginPanel" class="panel"><strong style="color:#70f6c6">ClipListo Studio</strong>
+</style><link rel="stylesheet" href="./design.css?v=53"></head><body class="locked"><div id="loginPanel" class="panel"><strong style="color:#70f6c6">ClipListo Studio</strong>
 <h1>Tu estudio de contenido</h1>
 <p>Regístrate o inicia sesión únicamente con Google. La primera vez se creará tu cuenta.</p>
 <label style="display:flex;align-items:center;gap:10px"><input id="withYT" type="checkbox" style="width:20px;height:20px">Conectar también YouTube para ver mi canal y subir videos</label><p id="loginInfo" role="status">Comprobando tu sesión de Google…</p>
@@ -181,7 +181,7 @@ main .hero{padding:14px;background:#151f30;border-radius:18px}
 <button id="clearChat">Quitar conversación</button></details>
 <p id="styleState" role="status"></p>
 </div>
-<details class="panel"><summary>Instalación y privacidad</summary><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. El proveedor elegido recibe los datos de cada tarea. OpenAI recibe capturas y audio mediante Render. El original se conserva intacto. La cuenta y el historial de Windows son independientes.</p></details><small>ClipListo Studio · 5.2</small></section>
+<details class="panel"><summary>Instalación y privacidad</summary><h2>En tu pantalla de inicio</h2><p>En Safari pulsa Compartir, elige Añadir a pantalla de inicio y activa Abrir como app web.</p><h2>Privacidad</h2><p>Los videos se editan en el iPhone. El proveedor elegido recibe los datos de cada tarea. OpenAI recibe capturas y audio mediante Render. El original se conserva intacto. La cuenta y el historial de Windows son independientes.</p></details><small>ClipListo Studio · 5.3</small></section>
 <section id="cmRoot" hidden>
   <h1>Comentarios</h1>
   <div class="cm-intro"><span class="cm-dot"></span><span>Facebook</span><small>Solo bajo tu control</small></div>
@@ -502,7 +502,7 @@ window.restoreFacebook=async()=>{
     const last=localStorage.getItem('clip.page.'+window.clipAccount.uid)
     if(pages.some(p=>p.id===last))$('page').value=last
     $('admin').hidden=false;$('connectMeta').hidden=true;$('dropPage').hidden=true
-    changedPage();msg('Conectada · '+current().name)
+    changedPage();msg(current().name)
   }catch(e){$('dropPage').hidden=!window.connections.linked('facebook');msg(e.message)}
 }
 $('dropPage').onclick=()=>$('disconnect').click()
@@ -545,4 +545,4 @@ action('sendReel',async()=>{
  }catch(e){msg(uploaded.has(file)?'No se pudo confirmar el envío. Comprueba Business Suite antes de repetir.':'Carga fallida. Comprueba permisos y compatibilidad o usa Business Suite.')}
  finally{sending=false;for(const k of ['disconnect','page','sendReel'])$(k).disabled=false}
 })
-})()</script><script src="./comments.js?v=7"></script><script src="./providers.js?v=51"></script><script src="./studio.js?v=61"></script><script src="./social.js?v=61"></script></body></html>
+})()</script><script src="./comments.js?v=7"></script><script src="./providers.js?v=51"></script><script src="./studio.js?v=53"></script><script src="./social.js?v=53"></script></body></html>

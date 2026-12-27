@@ -233,7 +233,7 @@
   }
   const endpoint={facebook:'www.facebook.com',youtube:'accounts.google.com',tiktok:'www.tiktok.com'}
   const storage=(net)=>'clip.social.v1.'+window.clipAccount.uid+'.'+net
-  const linked=net=>!!window.clipAccount&&!!localStorage.getItem(storage(net))
+  const linked=net=>{try{return !!window.clipAccount&&!!localStorage.getItem(storage(net))}catch{return false}}
   const call=async(net,action,payload={})=>(await request('/oauth/'+net+'/'+action,{'Content-Type':'application/json'},JSON.stringify(payload))).json()
   const returning=location.hash.match(/^#return\/(youtube|facebook|tiktok)\/([A-Za-z0-9_-]+)$/)
   if(returning)history.replaceState(null,'',location.pathname+'#'+returning[1])
@@ -241,13 +241,27 @@
   let consumed=false
   window.connections={
     linked,netBack,
+    async status(){return (await request('/social-status',{'Content-Type':'application/json'},'{}')).json()},
     drop(net){localStorage.removeItem(storage(net));sessionStorage.removeItem(storage(net)+'.proof')},
     async start(net){
       if((source||document.querySelector('[id^="asset-"]:not(:empty)')&&[...document.querySelectorAll('[id^="asset-"]')].some(n=>n.textContent.includes(' MB')))&&!confirm('Al salir para iniciar sesión se perderán los videos seleccionados y los cambios sin guardar. ¿Continuar?'))return
+      const owner=window.clipAccount
+      if(!owner)throw Error('Vuelve a iniciar sesión con Google.')
+      const btn=$({youtube:'rememberYT',facebook:'connectMeta',tiktok:'ttLogin'}[net])
+      if(btn.dataset.waiting)return
+      btn.dataset.waiting='1'
+      const title=btn.textContent
+      btn.textContent='Conectando…'
+      try{
       const {url,proof}=await call(net,'start')
+      if(owner!==window.clipAccount)throw Error('La cuenta cambió.')
       if(new URL(url).origin!=='https://'+endpoint[net])throw Error('Destino no válido.')
       sessionStorage.setItem(storage(net)+'.proof',proof)
       location.assign(url)
+      }catch(e){
+        if(e instanceof TypeError)throw Error('No se pudo contactar con el servidor. Vuelve a intentar.')
+        throw e
+      }finally{delete btn.dataset.waiting;btn.textContent=title}
     },
     async restore(net){
       const k=storage(net),proofKey=k+'.proof'

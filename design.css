@@ -1,0 +1,86 @@
+/* ClipListo Studio · channels */
+body{background:#090c12;color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main header{margin-bottom:9px;padding-bottom:12px;border-bottom:1px solid #ffffff0f}
+main header .row{letter-spacing:-.8px;font-weight:730}
+header #providerTag{background:#141a24;color:#c7d0de;border:1px solid #ffffff12}
+main .networkPage{padding-top:0}
+main .networkPage :is(button,a){font-size:14px;line-height:1.3;letter-spacing:-.15px;font-weight:590;min-height:44px;border-radius:13px;margin:0;padding:12px 14px;box-sizing:border-box}
+main .networkPage button{width:100%;background:#212837}
+main .networkPage :is(button.link,a,.quiet){background:transparent;color:var(--accent);padding:10px 4px}
+main .networkPage [id^=back-]{width:auto;min-height:40px;gap:4px;color:#bbc6d5;padding:0;margin:0 0 6px;font-size:13px}
+.networkPage [id^=back-] svg{width:16px}
+.brandScene{position:relative;isolation:isolate;overflow:hidden;padding:19px;border-radius:22px;background:radial-gradient(ellipse at 108% -25%,var(--accent) -60%,transparent 66%),linear-gradient(120deg,#171e2c,var(--tint));border:1px solid #ffffff1f}
+.orbits{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none;mask-image:linear-gradient(90deg,transparent 39%,black)}
+.orbits i{position:absolute;right:-18px;top:-95px;width:120px;height:290px;transform:rotate(37deg);border:1px solid var(--accent);opacity:.32;border-radius:100%;box-shadow:inset 4px 0 14px #ffffff24}
+.orbits i:nth-child(2){right:0;transform:rotate(30deg)}
+.orbits i:nth-child(3){right:20px;transform:rotate(23deg)}
+.orbits i:nth-child(4){right:40px;transform:rotate(16deg)}
+.orbits i:nth-child(5){right:60px;transform:rotate(9deg)}
+.brandName{display:flex;align-items:center;gap:13px}
+.brandName i{display:grid;place-items:center;background:#0a0d15;width:52px;height:52px;border-radius:16px;border:1px solid #ffffff25;box-shadow:0 6px 14px #0003}
+.brandName svg{width:32px;height:32px;stroke:none}
+main .brandName h1{font-size:24px;letter-spacing:-.9px;margin:0;color:white;font-weight:740}
+.brandName span{display:flex;align-items:center;gap:6px;font-size:12px;color:#dae1eb;margin-top:3px}
+.brandName span:before{content:'';height:6px;width:6px;border-radius:50%;background:#9baac1}
+.brandName span[data-active=true]:before{background:#6dffbe;box-shadow:0 0 8px #66ffd8}
+main .networkPage .signin button{margin:17px 0 0;background:#f8fafc;color:#0c1220;font-weight:680;box-shadow:0 3px 12px #0002}
+main .networkPage .response p{margin:11px 0 0;font-size:13px;color:#fff;background:#060b13a1;border-radius:9px;padding:9px 11px}
+main .networkPage .studioTabs{display:flex;gap:6px;border-bottom:1px solid #ffffff19;margin:9px 0 20px}
+main .networkPage .studioTabs button{border-radius:0;min-height:46px;background:transparent;color:#99a6bc;font-size:14px;font-weight:550;border-bottom:2px solid transparent;padding:10px 3px}
+main .networkPage .studioTabs [aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:680}
+main .networkPage :is(.panel,.activity,.account,#admin){display:flex;flex-direction:column;gap:12px;align-items:stretch;min-width:0}
+main .networkPage .panel{margin:0;background:#131922;border:1px solid #ffffff10;padding:16px}
+main .networkPage .compose,main #metaPublisher{background:none;padding:0;border:0}
+main .networkPage .compose{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;row-gap:13px}
+.compose>*{grid-column:1/-1;min-width:0}
+main .networkPage .compose h2{font-size:18px;line-height:1.2;letter-spacing:-.5px;grid-column:1;align-self:center;margin:0}
+main .networkPage [id^=use-]{grid-column:2;font-size:12px;gap:5px;width:auto;padding:0;min-height:40px}
+.networkPage [id^=use-] svg{width:15px}
+main .networkPage [id^=pick-]{background:linear-gradient(120deg,#151e29,#101620);border:1px dashed #546277;border-radius:18px;min-height:99px;text-align:left;padding:16px;gap:13px}
+main .networkPage [id^=pick-] svg{height:41px;width:41px;border-radius:13px;background:#ffffff0b;color:var(--accent);padding:10px}
+main .networkPage [id^=pick-] b{margin-left:auto;color:var(--accent);font-size:19px}
+main .networkPage [id^=pick-] small{font-weight:400;font-size:12px;display:block;margin-top:5px}
+main .networkPage [id^=pick-].replaceFile{min-height:46px;padding:6px 12px}
+.networkPage video{max-height:35vh;border-radius:17px}
+main .networkPage :is(p,label){margin:0;font-size:14px}
+main .networkPage label{font-weight:590;color:#e4e9f3;display:grid;gap:7px}
+main .networkPage :is(input,select,textarea){background:#141a24;border-color:#2b3443;color:white;line-height:1.4;font-weight:400;margin:0;padding:13px;width:100%;min-height:46px}
+main .networkPage textarea{min-height:106px;resize:vertical}
+.networkPage .charCount{text-align:right;font-weight:400;font-size:11px}
+main .networkPage :is(.go,#shareTik){background:var(--accent);color:#0a1118;font-weight:690}
+main .networkPage :is(#leaveYT,#ttLogout,#disconnect,#dropPage){color:#ffb4b4;background:#ff788010}
+main .networkPage button:disabled{opacity:.52}
+main .networkPage details.panel{display:block}
+.networkPage details[open]>summary{margin-bottom:14px}
+.networkPage details[open]>*+*{margin-top:9px}
+main .networkPage a{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:540}
+main .networkPage #videos a{display:block;text-align:left}
+main #metaPublisher>strong,main #metaPublisher>p:not(#feedback){display:none}
+main .networkPage .setup code{display:block;font-size:13px;color:#e2eefa;background:#0c1119;padding:9px;border-radius:8px}
+main .networkPage .setup input{font-size:16px}
+main .networkPage .response .link{min-height:30px;font-size:12px;text-align:left;justify-content:flex-start;padding-bottom:0}
+main .networkPage .response :empty{display:none}
+main .networkPage .response button{background:#0e151e;color:white}
+main .networkPage .activity .panel:empty{display:none}
+main .networkPage .response #stats{font-size:13px}
+main .networkPage .compose:has(.replaceFile) [id^=asset-]{font-size:12px}
+main #overview .insight{padding:20px;background:radial-gradient(ellipse at 115% 0,#4c477e,transparent 66%),linear-gradient(120deg,#123238,#131b2b)}
+main #overview .networkCard,main #settingsNetworks .networkCard{border-radius:16px;background:#141a24;border:1px solid #ffffff0e}
+main #overview .networkCard b,main #settingsNetworks .networkCard b{background:transparent;padding-right:3px}
+main #overview .utilities button{border-color:#ffffff10}
+body nav{box-shadow:0 -12px 27px #05080e55;background:#10151bf2;border-top-color:#ffffff12}
+body nav .on{background:#263a3a}
+main .panel>button+button,main #providers>label+button{margin-top:9px}
+main .networkPage .panel>button+button{margin-top:0}
+body #loginPanel{background:radial-gradient(ellipse at top right,#22474060,transparent 64%),#141923;box-shadow:0 24px 90px #0005;border:1px solid #ffffff14}
+#loginPanel h1{font-size:30px;line-height:1.1;letter-spacing:-1.3px;margin:25px 0 12px}
+#loginPanel p{font-size:14px;line-height:1.5}
+#loginPanel label{margin-top:20px;align-items:center}
+#loginPanel #googleLogin{min-height:49px;margin-top:12px;font-size:15px}
+@media(max-width:355px){main .networkPage .compose h2{font-size:16px}main .networkPage [id^=use-]{font-size:11px}main .networkPage [id^=pick-]{padding:11px;gap:9px}}
+@media(prefers-reduced-motion:no-preference){.networkPage:not([hidden]){animation:reveal .22s ease-out}@keyframes reveal{from{opacity:.4;transform:translateY(4px)}}}
+main .networkPage .signin{display:flex;flex-direction:column}
+main .networkPage .signin .secondary{order:2;background:transparent;color:#dfebfa;box-shadow:none;margin:0}
+main .networkPage .response .configLink{font-weight:650;margin-top:6px;background:#0b1424ab;padding:11px 13px;color:#e5f7fa}
+main .networkPage .response .configLink[hidden],main .networkPage [hidden]{display:none!important}
+main .networkPage .compose .panel{padding:0}

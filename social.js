@@ -68,13 +68,15 @@
  $('quickSub').onclick=()=>tool('sub')
  const metric=(n,label)=>n==null?'':number(n)+' '+label
  function draw(){
+   states()
    let total=0,counts=0,connected=0,rows=[]
    for(const [id,card] of cards){
      const s=snapshots.get(id)
      card.querySelector('small').textContent=s?.label||card.dataset.caption
-     card.querySelector('b').textContent=s?.active?'Activo':'Conectar'
+     const actionLabel=s?.active?'Activo':enabled[id]===false&&id!=='youtube'?'Configurar':'Conectar'
+     card.querySelector('b').textContent=actionLabel
      const mirror=$('settings-'+id)
-     if(mirror)mirror.querySelector('b').textContent=s?.active?'Activo':'Conectar'
+     if(mirror)mirror.querySelector('b').textContent=actionLabel
      if(!s?.active)continue
      connected++
      if(s.count!=null){total+=Number(s.count);counts++}
@@ -143,15 +145,16 @@
    if(!file)return
    if(file.type!=='video/mp4')return note('Elige un MP4 compatible con las tres redes.')
    if(!confirm('Preparar '+file.name+' en las tres redes y reemplazar sus borradores actuales. ¿Continuar?'))return
-   for(const [id,d] of pages){d.file=file;$('asset-'+id).textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB'}
+   for(const [id,d] of pages){d.file=file;d.preview();$('asset-'+id).textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB'}
    for(const id of ['socialTitle','socialDesc','socialFB','socialTik','kids','when'])$(id).value=''
    $('privacy').value='private'
+   for(const d of pages.values())d.updateCount()
    $('commonStatus').textContent=file.name+' · Abre cada tarjeta para editar y enviar. Nada publicado.'
  }
  $('syncAll').onclick=async()=>{
    $('syncAll').disabled=true;$('syncNote').textContent='Consultando las cuentas…'
    try{
-     await Promise.allSettled([facebook(),tiktok(),token?refreshYT():null])
+     await Promise.allSettled([checkSetup(),facebook(),window.connections.linked('tiktok')?tiktok():null,token?refreshYT():null])
      $('syncNote').textContent='Consulta · '+new Date().toLocaleTimeString('es-SV')+' · Revisa las tarjetas para ver el estado.'
    }finally{$('syncAll').disabled=false}
  }
@@ -204,7 +207,7 @@
    $('accountCards').append(card);cards.set(key,card)
    const mirror=card.cloneNode(true);mirror.id='settings-'+key
    mirror.querySelector('small').textContent=caption
-   mirror.onclick=card.onclick;$('settingsNetworks').append(mirror)
+   mirror.onclick=()=>{window.openNetwork(key);pages.get(key).setup()};$('settingsNetworks').append(mirror)
    page.hidden=true;page.id='page-'+key
    page.innerHTML=`<button class="link" id="back-${key}">← Mis canales</button>
    <h1>${name}</h1>${overview}
@@ -218,7 +221,7 @@
    const draft={page,file:null}
    pages.set(key,draft)
    if(key==='facebook'){window.fbDraft=draft;page.append($('metaPublisher'))}
-   const paint=()=>{$('asset-'+key).textContent=draft.file.name+' · '+(draft.file.size/1048576).toFixed(1)+' MB'}
+   const paint=()=>{draft.preview();$('asset-'+key).textContent=draft.file.name+' · '+(draft.file.size/1048576).toFixed(1)+' MB'}
    $('back-'+key).onclick=()=>tab(0)
    $('pick-'+key).onclick=()=>$('file-'+key).click()
    $('file-'+key).onchange=e=>{
@@ -232,11 +235,155 @@
      if(!source)return note('Elige un video en el editor primero.')
      if((draft.file||to.some(id=>$(id).value))&&!confirm('¿Reemplazar este borrador con el video y los textos del editor?'))return
      draft.file=source;paint()
-     to.forEach((id,i)=>$(id).value=$(from[i]).value)
+     to.forEach((id,i)=>$(id).value=$(from[i]).value);draft.updateCount()
      if(key==='youtube'){$('privacy').value='private';$('kids').value=''}
      if(key==='facebook')$('when').value=''
    }
    $('use-'+key).onclick=draft.import
+ }
+ // Desktop and mobile share the same controls and user state.
+ const studioIcons={
+  upload:'M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  link:'M9 15l6-6M8 10l-3 3a4 4 0 0 0 6 6l3-3M16 14l3-3a4 4 0 0 0-6-6l-3 3',
+  film:'M4 4h16v16H4zM7 4v16M17 4v16M4 9h3M4 15h3M17 9h3M17 15h3',
+  back:'M14 5l-7 7 7 7',arrow:'M5 19 19 5M6 5h13v13'
+ }
+ const glyph=id=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+studioIcons[id]+'"/></svg>'
+ const directories={
+   youtube:['Google Cloud','https://console.cloud.google.com/auth/clients','YOUTUBE_CLIENT_ID','YOUTUBE_CLIENT_SECRET','YouTube Data API v3 y YouTube Analytics API. Crea un cliente OAuth de aplicación web.'],
+   tiktok:['TikTok for Developers','https://developers.tiktok.com/apps/','TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET','Activa Login Kit para web, Display API y Content Posting API para enviar borradores.'],
+   facebook:['Meta for Developers','https://developers.facebook.com/apps/','META_APP_ID','META_APP_SECRET','Configura Facebook Login para web y los permisos de la página.']
+ }
+ function decorate(){
+   for(const [key,name] of configs){
+     const {page}=pages.get(key)
+     const [provider,portal,client,secret,help]=directories[key]
+     const back=$('back-'+key), heading=page.querySelector('h1'), composer=$('pick-'+key).closest('.panel')
+     const overview=page.querySelector('.panel')
+     const extras=Array.from(page.querySelectorAll(':scope > details'))
+     const banner=document.createElement('div')
+     banner.className='brandScene'
+     banner.innerHTML=`<div class="orbits" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="brandName"><i><svg viewBox="0 0 24 24">${logos[key]}</svg></i><div><h1>${name}</h1><span id="state-${key}">Sin conectar</span></div></div><div class="signin"></div><div class="response" id="response-${key}" role="status"></div>`
+     heading.replaceWith(banner)
+     back.innerHTML=glyph('back')+' Mis redes'
+     const statusLine=document.createElement('button')
+     statusLine.className='link configLink'
+     statusLine.hidden=true
+     statusLine.id='config-'+key
+     statusLine.textContent='Cómo activar esta conexión →'
+     statusLine.onclick=()=>pages.get(key).setup()
+     banner.querySelector('.response').append(statusLine)
+     const sign=banner.querySelector('.signin')
+     const primary=key==='youtube'?$('channel'):key==='tiktok'?$('ttLogin'):$('connectMeta')
+     sign.append(primary)
+     const tabs=document.createElement('div')
+     tabs.className='studioTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Secciones de '+name)
+     const activity=document.createElement('div'),account=document.createElement('div')
+     activity.className='activity';account.className='account'
+     activity.append(overview,...extras)
+     if(key==='facebook'){
+       const meta=$('metaPublisher')
+       composer.append(meta)
+       activity.append($('checkPage'),$('posts'));$('checkPage').hidden=true
+       account.append($('disconnect'),$('dropPage'))
+       banner.querySelector('.response').append($('feedback'))
+     }else if(key==='tiktok'){
+       account.append($('ttLogout'))
+       banner.querySelector('.response').append($('ttInfo'))
+       $('ttInfo').textContent=''
+       $('ttReload').hidden=true
+       $('ttUpload').textContent='Enviar borrador a TikTok'
+       $('shareTik').textContent='Compartir video'
+       $('copyTik').className='quiet'
+     }else{
+       account.append($('leaveYT'));sign.append($('rememberYT'))
+       banner.querySelector('.response').append($('ytMsg'))
+       $('rememberYT').textContent='Autorizar acceso duradero'
+     }
+     const accountHelp=document.createElement('details')
+     accountHelp.className='setup panel'
+     accountHelp.innerHTML=`<summary>Configuración de ${name}</summary><p>${help}</p><a target="_blank" rel="noreferrer" href="${portal}">Abrir ${provider} ↗</a><label>Dirección de retorno<input readonly value="https://cliplisto-videos-9c2e.onrender.com/oauth/${key}/callback"></label><button>Copiar dirección</button><p>Variables de Render</p><code>${client}</code><code>${secret}</code><a href="https://dashboard.render.com/web/srv-dco47vcipgvc73e8ipng/env" target="_blank" rel="noreferrer">Configurar en Render ↗</a>`
+     accountHelp.querySelector('button').onclick=async e=>{
+       const input=accountHelp.querySelector('input'),btn=e.currentTarget
+       try{await navigator.clipboard.writeText(input.value);btn.textContent='Dirección copiada'}catch{input.select();btn.textContent='Copia el texto seleccionado'}
+     }
+     const hint=document.createElement('p')
+     hint.textContent='El permiso se guarda cifrado en este navegador. Para revocarlo por completo, retira el acceso en '+name+'.'
+     account.prepend(hint);account.append(accountHelp)
+     banner.after(tabs,composer,activity,account)
+     const sections=[composer,activity,account]
+     function select(n){
+       sections.forEach((el,i)=>{el.hidden=i!==n;tabs.children[i].setAttribute('aria-pressed',String(i===n))})
+       if(n!==0)$('preview-'+key).pause()
+     }
+     for(const [i,label] of ['Publicar','Actividad','Cuenta'].entries()){
+       const btn=document.createElement('button')
+       btn.textContent=label;btn.onclick=()=>select(i);tabs.append(btn)
+     }
+     composer.classList.add('compose')
+     const picker=$('pick-'+key)
+     picker.innerHTML=glyph('upload')+'<span>Elegir video<small>Fotos o archivos del dispositivo</small></span><b>＋</b>'
+     const preview=document.createElement('video')
+     preview.id='preview-'+key;preview.hidden=true;preview.controls=true;preview.playsInline=true;preview.preload='metadata'
+     picker.before(preview)
+     const use=$('use-'+key)
+     use.innerHTML=glyph('film')+' Traer del editor'
+     const title=composer.querySelector('h2')
+     title.textContent=key==='facebook'?'Nuevo Reel':key==='tiktok'?'Nuevo borrador':'Nuevo video'
+     title.after(use)
+     const asset=$('asset-'+key)
+     asset.hidden=true;picker.after(asset)
+     pages.get(key).preview=()=>{
+       if(preview.src)URL.revokeObjectURL(preview.src)
+       preview.src=URL.createObjectURL(pages.get(key).file)
+       preview.hidden=asset.hidden=false
+       picker.querySelector('span').textContent='Cambiar video'
+       picker.classList.add('replaceFile')
+       select(0)
+     }
+     const label=composer.querySelector('textarea')
+     label.placeholder=key==='youtube'?'Describe el video…':'Escribe el texto y añade hashtags…'
+     const count=document.createElement('small')
+     count.className='charCount'
+     const update=()=>count.textContent=label.value.length+' caracteres'
+     label.addEventListener('input',update);label.after(count);update()
+     pages.get(key).updateCount=update
+     pages.get(key).setup=()=>{select(2);accountHelp.open=true}
+     pages.get(key).select=select
+     select(0)
+   }
+ }
+ decorate()
+
+ let enabled={}
+ function states(){
+   for(const [key] of configs){
+     const status=$('state-'+key)
+     const active=!!snapshots.get(key)?.active
+     const absent=enabled[key]===false
+     status.dataset.active=String(active)
+     status.textContent=active?'Cuenta conectada':absent?(key==='youtube'?'Sesión temporal disponible':'Configuración pendiente'):'Sin conectar'
+     $('config-'+key).hidden=!absent||active
+     if(key==='facebook'){
+       $('checkPage').hidden=$('admin').hidden
+       $('connectMeta').disabled=absent
+       $('connectMeta').hidden=absent||!$('admin').hidden
+     }
+     if(key==='tiktok'){
+       $('ttLogin').hidden=active||absent
+       $('ttReload').hidden=!active
+     }
+     if(key==='youtube'){
+       $('rememberYT').hidden=absent||(active&&window.connections.linked(key))
+       $('rememberYT').textContent='Conectar con YouTube'
+       $('channel').textContent=active?'Cambiar canal':enabled.youtube?'Usar solo esta sesión':'Iniciar sesión con YouTube'
+       $('channel').classList.toggle('secondary',!!enabled.youtube&&!active)
+     }
+   }
+ }
+ async function checkSetup(){
+   try{enabled=await window.connections.status();draw()}
+   catch{ $('syncNote').textContent='No pudimos verificar las conexiones. Pulsa Actualizar para reintentar.' }
  }
  $('ttLogin').onclick=async()=>{
    try{await window.connections.start('tiktok')}catch(e){$('ttInfo').textContent=e.message}
@@ -265,14 +412,15 @@
    b.onclick=()=>window.openNetwork(key,true);shortcuts.append(b)
  }
  window.closeNetwork=()=>{
-   for(const draft of pages.values())draft.page.hidden=true
+   for(const [id,draft] of pages){$('preview-'+id).pause();draft.page.hidden=true}
    if(pages.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)
  }
  function show(key){
    v.pause();$('out').pause()
    document.querySelectorAll('section').forEach(s=>s.hidden=true)
    buttons.forEach(b=>b.classList.remove('on'))
-   for(const [id,draft] of pages)draft.page.hidden=id!==key
+   for(const [id,draft] of pages){$('preview-'+id).pause();draft.page.hidden=id!==key}
+   pages.get(key).select(0)
    window.scrollTo(0,0)
  }
  window.openNetwork=(key,copy=false)=>{
@@ -377,10 +525,10 @@
      snapshots.set('youtube',{active:true,count:st.hiddenSubscriberCount?null:st.subscriberCount,label:$('stats').textContent,rows:[]})
      draw()
      await recent()
-     connect.textContent='Cambiar canal'
+     states()
      $('leaveYT').hidden=false
-     $('rememberYT').hidden=window.connections.linked('youtube')
-     upload.disabled=false;say('Canal conectado.')
+
+     upload.disabled=false;say(name)
 
  }
  async function refreshYT(){
@@ -491,6 +639,7 @@
  }
  async function reconnect(){
    if(!window.clipAccount||!window.connections)return
+   checkSetup()
    const {netBack,linked,restore}=window.connections
    if(netBack)show(netBack)
    if(linked('youtube'))$('leaveYT').hidden=false

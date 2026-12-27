@@ -51,7 +51,7 @@ def credentials(net):
     if net not in SERVICES:
         raise HTTPException(404,'Red desconocida.')
     client,secret,*_=SERVICES[net]
-    return {'client_key' if net=='tiktok' else 'client_id':os.getenv(client,''),'client_secret':os.getenv(secret,'')}
+    return {'client_key' if net=='tiktok' else 'client_id':os.getenv(client,'').strip(),'client_secret':os.getenv(secret,'').strip()}
 
 def remote(net,**params):
     try:
@@ -90,6 +90,11 @@ def view(s):
     return JSONResponse(data,headers=HEAD)
 
 def install(app,identity):
+    @app.post('/social-status')
+    def status(authorization:str=Header(default='')):
+        identity(authorization)
+        return JSONResponse({net:all(credentials(net).values()) for net in SERVICES},headers=HEAD)
+
     @app.get('/oauth/{net}/callback')
     def callback(net:str,state:str='',code:str=''):
         if net not in SERVICES:
