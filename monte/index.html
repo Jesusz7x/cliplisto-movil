@@ -1,0 +1,219 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101116"><title>Monte • Estudio de voz</title>
+<style>
+*{box-sizing:border-box}body{background:#101116;color:#f8f8fa;font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:0;--accent:#c5afff;--line:#35343f;color-scheme:dark}
+header,.row,nav,.spread{display:flex;align-items:center;gap:12px}header,.spread{justify-content:space-between}header{height:77px;border-bottom:1px solid #2c2c34}main,header>div{width:min(1060px,91%);margin:auto}b.logo{font-size:23px;letter-spacing:-1px}small,footer{color:#b5b4c2;font-size:13px}
+button,a,.upload{border:none;font:inherit;color:inherit;background:none;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600}button:hover,a:hover,.upload:hover{background:#ffffff10}button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--accent)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:clamp(30px,4vw,42px);letter-spacing:-1.6px;margin:36px 0 22px;line-height:1.15}h2{font-size:17px;margin:0;letter-spacing:-.3px}
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:20px}
+section,aside,article{background:#1a1b22;border:1px solid var(--line);border-radius:22px;padding:23px;min-width:0}
+section{display:flex;flex-direction:column}textarea{color:white;background:none;border:0;width:100%;resize:vertical;margin:15px 0;min-height:245px;font:18px/1.65 inherit;font-family:inherit;font-size:18px;line-height:1.65;padding:4px;flex:1}textarea::placeholder{color:#9896a6}
+.light,.upload,#example{color:var(--accent)}.line{border-top:1px solid var(--line);padding-top:12px}
+.voice{background:linear-gradient(115deg,#493975,#302650 68%,#272338);border-radius:16px;padding:18px 16px 12px;margin:16px 0 8px;overflow:hidden}
+#name{font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}.round{background:#e2d7ff;color:#271847;border-radius:50%;width:44px;padding:0;flex-shrink:0}.round:hover{background:white}
+canvas{display:block;width:100%;height:59px;margin-top:10px}
+.upload{width:100%;border:1px dashed #5c546e;position:relative;margin-top:4px}.upload input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}
+label.spread{font-size:14px;margin:18px 0 5px}output{color:var(--accent);font-variant-numeric:tabular-nums}input[type=range]{accent-color:var(--accent);width:100%;margin:0;height:25px}
+#go,.solid{background:var(--accent);color:#211631;font-size:16px;padding:0 24px;min-height:54px;border-radius:15px}#go:hover,.solid:hover{background:#d6c7ff}
+#go{width:100%;margin-top:20px}#status{font-size:14px;color:#cecadb;margin:10px 0;overflow-wrap:anywhere}progress{width:100%;accent-color:var(--accent)}article{margin:16px 0}audio{width:100%;margin:15px 0}footer{padding:24px 0 48px}summary{cursor:pointer;color:#d7ccee;font-size:14px}dialog{color:white;background:#20202b;border:1px solid #46424b;border-radius:20px;max-width:min(92%,460px)}dialog::backdrop{background:#090812ba}
+[hidden]{display:none!important}
+@media(max-width:740px){header{height:60px}.grid{display:flex;flex-direction:column;gap:14px}h1{margin:23px 0 16px}section,aside,article{padding:16px}textarea{min-height:152px;margin:8px 0;font-size:16px}.voice{padding:12px;margin-top:12px}canvas{height:40px}.line{padding-top:5px}.row{gap:8px}button{padding:0 7px}#go{margin-top:14px}}
+</style></head><body>
+<header><div class="spread"><div class="row"><svg style="color:#c5afff;width:34px;height:34px;stroke-width:2.4" viewBox="0 0 32 32"><path d="M3 13v6M9 7v18M15 2v28M21 8v16M27 12v8"/></svg><b class="logo">Monte</b></div><small class="row"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Procesamiento local</small></div></header>
+<main><h1>Estudio de voz</h1><div class="grid">
+<section><div class="spread"><h2>Guion</h2><button id="example">Probar ejemplo</button></div>
+<textarea aria-label="Guion" id="script" placeholder="Escribe o pega aquí tu historia…" lang="es"></textarea>
+<div class="spread line"><small id="count"></small><button id="clear">Limpiar</button></div></section>
+<aside><div class="spread"><h2>Voz de referencia</h2><button id="reset" hidden class="light">Olvidar voz</button></div>
+<div class="voice"><div class="row"><button class="round" id="play" aria-label="Escuchar referencia">▶</button><strong id="name">Selecciona una voz</strong><small id="duration">0:00</small></div><canvas width="800" height="120" id="wave"></canvas></div>
+<label class="upload"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Elegir audio<input type="file" accept="audio/*,.m4a,.mp3,.wav" id="file"></label>
+<label class="spread" for="speed">Velocidad <output id="rate"></output></label><input type="range" id="speed" min="0.8" max="1.2" step=".05" value="1">
+<label class="spread" for="gap">Pausa entre párrafos <output id="pause"></output></label><input type="range" id="gap" min="0" max="2" step=".1" value=".5">
+</aside></div>
+<button id="go"><svg viewBox="0 0 24 24"><path d="M3 10v4m5-9v14m5-17v20m5-15v10m4-7v4"/></svg>Generar audio</button>
+<progress id="progress" hidden></progress><div role="status" id="status">Tu muestra se guarda en este navegador hasta que pulses «Olvidar voz» o borres los datos. La primera vez se descarga el motor en español. Usa wifi y mantén esta pestaña abierta.</div>
+<article id="result" hidden><h2 id="title">Tu narración</h2><audio controls id="audio"></audio><div class="spread"><a id="save" class="solid" download="Monte.wav">Guardar WAV</a><button id="share">Compartir</button></div></article>
+<footer><details><summary>Cómo obtener una voz más parecida</summary><p>Elige una grabación de una sola persona hablando en español, sin música, eco ni silencios largos. Se usan hasta 15 segundos del inicio. Solo usa voces propias o autorizadas. La voz generada es una aproximación.</p><p>El guion se guarda en este navegador. Limpiar lo borra. Descarga cada narración antes de cerrar la pestaña. El motor procesa por partes y necesita memoria y espacio disponibles. Cambiar la velocidad también modifica el tono.</p><p>Pocket TTS de Kyutai · Adaptación web de KevinAHM (Apache 2.0) · ONNX Runtime Web. Los archivos del motor se descargan desde Hugging Face y jsDelivr. Tus grabaciones y textos se procesan aquí.</p></details></footer>
+</main><dialog id="confirm"><h2>Usar esta voz</h2><p>Elige una muestra de 6 a 15 segundos con voz clara. Confirma que es tu voz o que tienes permiso para recrearla.</p><form method="dialog" class="spread"><button value="no">Cancelar</button><button class="solid" value="yes">Tengo permiso</button></form></dialog>
+<script>'use strict'
+const $=id=>document.getElementById(id), ui=id=>$(id), scriptBox=$('script'),go=$('go'),idle=go.innerHTML, player=new Audio(), statusText=s=>$('status').textContent=s
+const root='https://huggingface.co/spaces/KevinAHM/pocket-tts-web/resolve/d0c0c79b7712256a32d691c67f20b8ae2e020d00/'
+let voice, worker, busy=false, generation=0, resultURL, parts=[], samples=0, hz=24000, localURL, frame=0, volume=[],speed=1
+function stats(){
+ const n=scriptBox.value.trim().split(/\s+/).filter(Boolean).length
+ $('count').textContent=n+' palabras · '+time(n*60/145/+$('speed').value)+' aprox.'
+ $('rate').textContent=(+$('speed').value).toFixed(2)+'×'
+ $('pause').textContent=$('gap').value+' s'
+ try{localStorage.setItem('monte-draft',scriptBox.value)}catch{}
+}
+function time(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+try{scriptBox.value=localStorage.getItem('monte-draft')||''}catch{}
+for(const e of [scriptBox,$('speed'),$('gap')])e.oninput=stats
+stats()
+$('clear').onclick=()=>{if(!scriptBox.value||confirm('¿Borrar el guion?')){scriptBox.value='';stats()}}
+$('example').onclick=()=>{if(!scriptBox.value.trim()||confirm('¿Sustituir tu guion por el ejemplo?')){scriptBox.value='Joaquín apagó el farol. Del otro lado de la puerta, su madre seguía llamándolo.\n\nEntonces recordó que esa mañana la habían enterrado.';stats()}}
+function draw(){
+ const c=$('wave').getContext('2d')
+ c.clearRect(0,0,800,120)
+ volume.forEach((v,i)=>{c.fillStyle=i/80<player.currentTime/player.duration?'#fff1be':'#cdb6ff';c.fillRect(i*10,60-v,5,2*v)})
+ if(!player.paused)frame=requestAnimationFrame(draw)
+}
+player.onplay=()=>{$('play').textContent='Ⅱ';draw()}
+player.onpause=()=>{$('play').textContent='▶';cancelAnimationFrame(frame);draw()}
+$('play').onclick=()=>player.paused?player.play().catch(()=>statusText('No se pudo reproducir la muestra.')):player.pause()
+let loadId=0
+async function reference(file){
+ const id=++loadId
+ player.pause();go.disabled=true
+ try{
+ const raw=file
+ const ctx=new OfflineAudioContext(1,1,24000), buf=await ctx.decodeAudioData(await raw.arrayBuffer())
+ if(buf.duration<3)throw Error()
+ const data=new Float32Array(Math.min(360000,buf.length))
+ for(let k=0;k<buf.numberOfChannels;k++){const a=buf.getChannelData(k);for(let j=0;j<data.length;j++)data[j]+=a[j]/buf.numberOfChannels}
+ let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v))
+ if(peak<.005)throw Error()
+ for(let j=0;j<data.length;j++)data[j]*=.92/peak
+ if(id!==loadId)return
+ voice=data;$('play').disabled=false
+ if(localURL)URL.revokeObjectURL(localURL)
+ player.src=localURL=URL.createObjectURL(wav([pcm(data)],data.length,24000))
+ $('name').textContent=file?file.name:'La voz del monte'
+ $('duration').textContent=time(data.length/24000)
+ $('reset').hidden=false
+ try{
+ const reader=new FileReader()
+ reader.onload=()=>{if(id===loadId)try{localStorage.setItem('monte-voice',JSON.stringify([file.name,reader.result]))}catch{statusText('La voz solo estará disponible durante esta sesión.')}}
+ reader.readAsDataURL(wav([pcm(data)],data.length,24000))
+ }catch{}
+ volume=Array.from({length:80},(_,i)=>{let sum=0,n=Math.floor(data.length/80);for(let j=i*n;j<(i+1)*n;j++)sum+=data[j]**2;return Math.min(58,4+Math.sqrt(sum/n)*210)})
+ draw()
+ if(file||id>1)statusText('Muestra lista. Escúchala antes de generar.')
+ }catch{if(id===loadId)statusText('Selecciona una grabación de voz de al menos 3 segundos en MP3, M4A o WAV.')}
+ finally{if(id===loadId)go.disabled=!voice}
+}
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return
+ const d=$('confirm');d.returnValue='no';d.onclose=()=>{if(d.returnValue==='yes')reference(f)};d.showModal()
+}
+$('reset').onclick=()=>{loadId++;try{localStorage.removeItem('monte-voice')}catch{};player.pause();voice=null;location.reload()}
+function pcm(data){const x=new Int16Array(data.length);for(let i=0;i<x.length;i++)x[i]=Math.round(Math.max(-1,Math.min(1,data[i]))*32767);return x}
+function wav(chunks,n,rate){
+ const h=new DataView(new ArrayBuffer(44)), str=(o,s)=>[...s].forEach((v,i)=>h.setUint8(o+i,v.charCodeAt(0))), w=(o,v)=>h.setUint32(o,v,true)
+ str(0,'RIFF');w(4,36+n*2);str(8,'WAVEfmt ');w(16,16);w(20,65537);w(24,rate);w(28,rate*2);w(32,1048578);str(36,'data');w(40,n*2)
+ return new Blob([h,...chunks],{type:'audio/wav'})
+}
+function split(s){
+ const out=[]
+ for(const p of s.trim().split(/\n+/).filter(x=>x.trim())){
+ let t=p.trim().replace(/\s+/g,' ')
+ while(t.length>180){
+ const a=t.slice(0,180);let cut=Math.max(a.lastIndexOf('. '),a.lastIndexOf('? '),a.lastIndexOf('! '),a.lastIndexOf('; '))+1
+ if(cut<45)cut=a.lastIndexOf(' ')
+ if(cut<1)cut=180
+ out.push({text:t.slice(0,cut),end:false});t=t.slice(cut).trim()
+ }
+ if(t)out.push({text:t,end:true})
+ }
+ return out
+}
+async function dependency(path){
+ let cache;try{cache=await caches.open('monte-v1');const r=await cache.match(root+path);if(r)return r.text()}catch{}
+ const r=await fetch(root+path,{credentials:'omit'})
+ if(!r.ok)throw Error('No se pudo descargar '+path)
+ try{await cache.put(root+path,r.clone())}catch{}
+ return r.text()
+}
+async function engine(id){
+ const [src,sp]=await Promise.all(['inference-worker.js','sentencepiece.js'].map(dependency))
+ if(id!==generation)return
+ if(!src.includes('encode_voice')||!sp.includes('SentencePieceProcessor'))throw Error('El motor descargado no es compatible.')
+ const moduleURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}))
+ const tok=moduleURL(sp)
+ const code=src.replace('./sentencepiece.js?v=3',tok).replace('./onnx/',root+'onnx/').replace('const DEFAULT_LANGUAGE = "english_2026-04"','const DEFAULT_LANGUAGE = "spanish"')
+ const prefix=`const nativeFetch=self.fetch.bind(self);
+ self.fetch=async function(url,opts){
+ if(typeof url!=='string'||!url.startsWith('${root}onnx/'))return nativeFetch(url,opts);
+ let cache;try{cache=await caches.open('monte-v1');const old=await cache.match(url);if(old)return old}catch{}
+ const r=await nativeFetch(url,opts);if(!r.ok)throw Error('Descarga del modelo: '+r.status);
+ try{await cache.put(url,r.clone())}catch{}
+ return r
+ };\n`
+ const url=moduleURL(prefix+code)
+ const w=new Worker(url,{type:'module'});w.release=()=>{w.terminate();URL.revokeObjectURL(url);URL.revokeObjectURL(tok)}
+ return w
+}
+function lock(v){
+ busy=v
+ for(const k of ['file','reset','speed','gap','script','clear','example'])$(k).disabled=v
+ go.innerHTML=v?'Detener y conservar avance':idle
+ $('progress').hidden=!v
+}
+function finish(msg,partial=false){
+ generation++
+ if(partial){worker?.release();worker=null}
+ lock(false);statusText(msg)
+ if(!samples)return
+ const blob=wav(parts,samples,Math.round(hz*speed))
+ parts=[];samples=0
+ if(resultURL)URL.revokeObjectURL(resultURL)
+ resultURL=URL.createObjectURL(blob)
+ $('audio').src=$('save').href=resultURL;$('result').hidden=false
+ $('title').textContent=partial?'Avance de la narración':'Tu narración'
+ const data={files:[new File([blob],'Monte.wav',{type:'audio/wav'})]}
+ $('share').hidden=!navigator.canShare?.(data)
+ $('share').onclick=()=>navigator.share(data).catch(()=>{})
+}
+go.onclick=async()=>{
+ if(busy)return finish(samples?'Se guardó el avance en el reproductor.':'Generación detenida.',true)
+ const queue=split(scriptBox.value)
+ if(!queue.length){scriptBox.focus();return statusText('Escribe un guion o prueba el ejemplo.')}
+ player.pause();$('audio').pause()
+ const id=++generation
+ lock(true);speed=+$('speed').value
+ const bar=$('progress');bar.removeAttribute('value')
+ let index=0
+ function fail(e){if(id===generation)finish('No se pudo completar el audio. Comprueba el wifi y la memoria disponible. '+String(e||'').slice(0,130),true)}
+ try{
+ const fresh=!worker
+ statusText(fresh?'Cargando el motor en español…':'Analizando la voz…')
+ const w=worker||await engine(id)
+ if(id!==generation){w?.release();return}
+ worker=w
+ const send=(type,data)=>w.postMessage({type,data})
+ const encode=()=>{statusText('Analizando el timbre de voz…');send('encode_voice',{audio:voice})}
+ const next=()=>{
+ if(index>=queue.length)return samples?finish('Audio listo para guardar en Archivos.'):fail('El motor no devolvió sonido.')
+ bar.max=queue.length;bar.value=index
+ statusText('Narrando el fragmento '+(index+1)+' de '+queue.length+'…')
+ send('generate',{text:queue[index].text,voice:'custom'})
+ }
+ w.onerror=e=>fail(e.message)
+ w.onmessage=({data:m})=>{
+ if(id!==generation)return
+ if(m.type==='error')return fail(m.error)
+ if(m.type==='bundle_loaded')hz=m.sampleRate||24000
+ if(m.type==='loaded')encode()
+ if(m.type==='voice_encoded')next()
+ if(m.type==='audio_chunk'){parts.push(pcm(m.data));samples+=m.data.length}
+ if(m.type==='stream_ended'){
+ const last=queue[index++]
+ if(index<queue.length){const n=Math.round(hz*(last.end?+$('gap').value:.13)*speed);parts.push(new Int16Array(n));samples+=n}
+ next()
+ }
+ }
+ fresh?send('load'):encode()
+ }catch(e){fail(e.message)}
+}
+
+go.disabled=true
+$('play').disabled=true
+async function restore(){
+ try{
+ const [name,url]=JSON.parse(localStorage.getItem('monte-voice'))
+ if(!url.startsWith('data:audio/wav;'))return
+ await reference(new File([await (await fetch(url)).blob()],name,{type:'audio/wav'}))
+ }catch{}
+}
+restore()
+</script></body></html>
