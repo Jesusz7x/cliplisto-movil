@@ -19,7 +19,7 @@ label.spread{font-size:14px;margin:18px 0 5px}output{color:var(--accent);font-va
 [hidden]{display:none!important}
 @media(max-width:740px){header{height:60px}.grid{display:flex;flex-direction:column;gap:14px}h1{margin:23px 0 16px}section,aside,article{padding:16px}textarea{min-height:152px;margin:8px 0;font-size:16px}.voice{padding:12px;margin-top:12px}canvas{height:40px}.line{padding-top:5px}.row{gap:8px}button{padding:0 7px}#go{margin-top:14px}}
 </style></head><body>
-<header><div class="spread"><div class="row"><svg style="color:#c5afff;width:34px;height:34px;stroke-width:2.4" viewBox="0 0 32 32"><path d="M3 13v6M9 7v18M15 2v28M21 8v16M27 12v8"/></svg><b class="logo">Monte</b></div><small class="row"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Procesamiento local</small></div></header>
+<header><div class="spread"><div class="row"><svg style="color:#c5afff;width:34px;height:34px;stroke-width:2.4" viewBox="0 0 32 32"><path d="M3 13v6M9 7v18M15 2v28M21 8v16M27 12v8"/></svg><b class="logo">Monte</b></div><small class="row"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Local · v1.1</small></div></header>
 <main><h1>Estudio de voz</h1><div class="grid">
 <section><div class="spread"><h2>Guion</h2><button id="example">Probar ejemplo</button></div>
 <textarea aria-label="Guion" id="script" placeholder="Escribe o pega aquí tu historia…" lang="es"></textarea>
@@ -124,13 +124,25 @@ async function dependency(path){
  try{await cache.put(root+path,r.clone())}catch{}
  return r.text()
 }
+function patchTokenizer(source){
+ const original='btoa(String.fromCharCode(...new Uint8Array(tokenizerBuffer)))'
+ if(!source.includes(original))throw Error('Versión del motor no compatible con este ajuste.')
+ return source.replace(original,`(() => {
+   const bytes = new Uint8Array(tokenizerBuffer)
+   let binary = ''
+   for(let i=0;i<bytes.length;i+=4096){
+     binary += String.fromCharCode(...bytes.subarray(i,i+4096))
+   }
+   return btoa(binary)
+ })()`)
+}
 async function engine(id){
  const [src,sp]=await Promise.all(['inference-worker.js','sentencepiece.js'].map(dependency))
  if(id!==generation)return
  if(!src.includes('encode_voice')||!sp.includes('SentencePieceProcessor'))throw Error('El motor descargado no es compatible.')
  const moduleURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}))
  const tok=moduleURL(sp)
- const code=src.replace('./sentencepiece.js?v=3',tok).replace('./onnx/',root+'onnx/').replace('const DEFAULT_LANGUAGE = "english_2026-04"','const DEFAULT_LANGUAGE = "spanish"')
+ const code=patchTokenizer(src).replace('./sentencepiece.js?v=3',tok).replace('./onnx/',root+'onnx/').replace('const DEFAULT_LANGUAGE = "english_2026-04"','const DEFAULT_LANGUAGE = "spanish"')
  const prefix=`const nativeFetch=self.fetch.bind(self);
  self.fetch=async function(url,opts){
  if(typeof url!=='string'||!url.startsWith('${root}onnx/'))return nativeFetch(url,opts);
@@ -172,8 +184,8 @@ go.onclick=async()=>{
  const id=++generation
  lock(true);speed=+$('speed').value
  const bar=$('progress');bar.removeAttribute('value')
- let index=0
- function fail(e){if(id===generation)finish('No se pudo completar el audio. Comprueba el wifi y la memoria disponible. '+String(e||'').slice(0,130),true)}
+ let index=0, stage="cargar el motor"
+ function fail(e){if(id===generation)finish('Error al '+stage+'. '+String(e||'').slice(0,130),true)}
  try{
  const fresh=!worker
  statusText(fresh?'Cargando el motor en español…':'Analizando la voz…')
@@ -181,16 +193,17 @@ go.onclick=async()=>{
  if(id!==generation){w?.release();return}
  worker=w
  const send=(type,data)=>w.postMessage({type,data})
- const encode=()=>{statusText('Analizando el timbre de voz…');send('encode_voice',{audio:voice})}
+ const encode=()=>{stage="analizar la voz";statusText('Analizando el timbre de voz…');send('encode_voice',{audio:voice})}
  const next=()=>{
  if(index>=queue.length)return samples?finish('Audio listo para guardar en Archivos.'):fail('El motor no devolvió sonido.')
- bar.max=queue.length;bar.value=index
+ stage="narrar el fragmento "+(index+1);bar.max=queue.length;bar.value=index
  statusText('Narrando el fragmento '+(index+1)+' de '+queue.length+'…')
  send('generate',{text:queue[index].text,voice:'custom'})
  }
  w.onerror=e=>fail(e.message)
  w.onmessage=({data:m})=>{
  if(id!==generation)return
+ if(m.type==='status'&&m.state==='loading'&&stage==='cargar el motor'&&String(m.status).includes('bundle'))statusText('Preparando el modelo en español…');
  if(m.type==='error')return fail(m.error)
  if(m.type==='bundle_loaded')hz=m.sampleRate||24000
  if(m.type==='loaded')encode()
